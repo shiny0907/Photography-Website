@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
   Swaps an <img> to a random photo from `pool` as the cursor moves.
   Every STEP pixels of cursor travel = one new photo, so a slow cursor flips slowly
   and a fast one flips faster, capped at one change per MIN_GAP so it never strobes.
-  Phones and tablets have no cursor, so there the page scroll drives it instead.
+  Scrolling counts too: the cursor moves across the page as it scrolls, and on
+  phones and tablets (no cursor) scroll is the only driver.
   Only runs while the image is on screen, and only uses photos that have finished
   downloading (no blank flashes).
 */
@@ -67,7 +68,6 @@ export function useCursorShuffle(pool) {
       }
     };
 
-    const hasCursor = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     let lastX = null;
     let lastY = null;
     let lastScroll = window.scrollY;
@@ -83,8 +83,8 @@ export function useCursorShuffle(pool) {
       lastScroll = y;
     };
 
-    if (hasCursor) window.addEventListener("pointermove", onPointerMove, { passive: true });
-    else window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
       cancelled = true;
