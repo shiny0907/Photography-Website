@@ -1,0 +1,64 @@
+import { useReveal } from "../hooks/useReveal.js";
+import { Pop, RiseText } from "./Rise.jsx";
+
+/* The asterisk. Rotates with scroll via [data-spin]. */
+export function Star({ className = "" }) {
+  return (
+    <svg className={className} viewBox="0 0 100 100" overflow="visible" data-spin aria-hidden="true">
+      <StarShape />
+    </svg>
+  );
+}
+
+/*
+  Custom six-arm asterisk drawn to sit with Bricolage Grotesque:
+  each arm flares slightly toward a square-cut tip, like the typeface's heavy strokes,
+  and the arms merge into a solid hub at the centre.
+*/
+const ARM = "M40 50 L36 0 H64 L60 50 Z";
+
+export function StarShape({ fill = "currentColor" }) {
+  return (
+    <g fill={fill}>
+      {[0, 60, 120, 180, 240, 300].map((angle) => (
+        <path key={angle} d={ARM} transform={`rotate(${angle} 50 50)`} />
+      ))}
+    </g>
+  );
+}
+
+/* Image slot: an empty placeholder until it gets a src. Wipes up into view. */
+export function Media({ photo, variant, className = "", delay = 0 }) {
+  const { ref, className: state, style } = useReveal({ delay });
+  return (
+    <div ref={ref} className={`media media--${variant} wipe ${state} ${className}`} style={style}>
+      {photo?.src && <img src={photo.src} alt={photo.alt || ""} loading="lazy" />}
+    </div>
+  );
+}
+
+export function Caption({ title, place, className = "" }) {
+  return (
+    <div className={`caption ${className}`}>
+      <RiseText className="caption__title">{title}</RiseText>
+      <RiseText className="caption__place" delay={0.09}>{place}</RiseText>
+    </div>
+  );
+}
+
+/* Small asterisk + label + heading used to open each section */
+export function SectionHead({ label, children }) {
+  return (
+    <div>
+      <Pop className="mark-wrap">
+        <Star className="mark" />
+      </Pop>
+      <RiseText className="label" delay={0.09}>{label}</RiseText>
+      <RiseText as="h2" className="heading" delay={0.18}>
+        {children}
+      </RiseText>
+    </div>
+  );
+}
+
+export const Dim = ({ children }) => <span className="dim">{children}</span>;
