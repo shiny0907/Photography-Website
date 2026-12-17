@@ -1,3 +1,4 @@
+import { useCallback, useState } from "react";
 import { useReveal } from "../hooks/useReveal.js";
 import { Pop, RiseText } from "./Rise.jsx";
 
@@ -28,11 +29,30 @@ export function StarShape({ fill = "currentColor" }) {
 }
 
 /* Image slot: an empty placeholder until it gets a src. Wipes up into view. */
-export function Media({ photo, variant, className = "", delay = 0 }) {
+/* The wipe only plays once the photo has actually arrived, so an empty box never shows */
+export function Media({ photo, variant, className = "", delay = 0, eager = false }) {
   const { ref, className: state, style } = useReveal({ delay });
+  const [loaded, setLoaded] = useState(!photo?.src);
+  const imgRef = useCallback((img) => {
+    if (img?.complete && img.naturalWidth) setLoaded(true);
+  }, []);
   return (
-    <div ref={ref} className={`media media--${variant} wipe ${state} ${className}`} style={style}>
-      {photo?.src && <img src={photo.src} alt={photo.alt || ""} loading="lazy" />}
+    <div
+      ref={ref}
+      className={`media media--${variant} wipe ${loaded ? state : ""} ${className}`}
+      style={style}
+    >
+      {photo?.src && (
+        <img
+          ref={imgRef}
+          src={photo.src}
+          alt={photo.alt || ""}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setLoaded(true)}
+        />
+      )}
     </div>
   );
 }

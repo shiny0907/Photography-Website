@@ -1,13 +1,46 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
 import { RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
 
 const topics = Object.keys(photos.expertise); // Streets, Architecture, Nature
 
+/* Download + decode a topic's photos; resolves when they can paint instantly */
+const cache = new Map();
+const loadTopic = (t) => {
+  if (!cache.has(t)) {
+    cache.set(
+      t,
+      Promise.all(
+        photos.expertise[t].photos.map((p) => {
+          const img = new Image();
+          img.src = p.src;
+          return img.decode().catch(() => {});
+        })
+      )
+    );
+  }
+  return cache.get(t);
+};
+
 export default function Expertise() {
   const [topic, setTopic] = useState(topics[0]);
   const { caption, photos: shots } = photos.expertise[topic];
+  const wanted = useRef(topic);
+
+  // Fetch every topic in the background once the page has settled
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 800));
+    idle(() => topics.forEach(loadTopic));
+  }, []);
+
+  // Swap only once the new photos are ready, so there is never an empty frame
+  const choose = (t) => {
+    wanted.current = t;
+    loadTopic(t).then(() => {
+      if (wanted.current === t) setTopic(t);
+    });
+  };
 
   return (
     <section className="expertise dark wrap-inset" id="services">
@@ -24,7 +57,7 @@ export default function Expertise() {
         <RiseText as="ul" className="topics">
           {topics.map((t) => (
             <li key={t} className={t === topic ? "is-active" : ""}>
-              <button type="button" aria-pressed={t === topic} onClick={() => setTopic(t)}>
+              <button type="button" aria-pressed={t === topic} onClick={() => choose(t)}>
                 {t}
               </button>
             </li>

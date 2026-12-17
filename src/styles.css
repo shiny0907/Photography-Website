@@ -128,7 +128,6 @@ img { display: block; max-width: 100%; }
 .media {
   position: relative;
   overflow: hidden;
-  background: var(--placeholder);
 }
 
 .media img {
@@ -155,7 +154,6 @@ img { display: block; max-width: 100%; }
 .dark .dim,
 .dark .caption__place { color: var(--on-dark-dim); }
 
-.dark .media { background: var(--placeholder-dark); }
 
 /* ---------- Nav ---------- */
 
@@ -314,6 +312,8 @@ img { display: block; max-width: 100%; }
   padding: 0;
   cursor: pointer;
 }
+.topics button:focus { outline: none; }
+.topics button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
 
 /* Second photo bleeds off the right edge */
 .expertise__strip {
