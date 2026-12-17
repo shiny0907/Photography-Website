@@ -5,7 +5,7 @@ export default function Nav() {
       <nav className="nav__links" aria-label="Primary">
         <a href="#top" className="is-active">Home</a>
         <a href="#work">Work</a>
-        <a href="#services">Service</a>
+        <a href="#services">Services</a>
       </nav>
       <a href="#contact" className="nav__contact">Contact</a>
     </header>

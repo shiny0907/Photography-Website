@@ -11,7 +11,7 @@ const pages = [
 const socials = [
   ["Instagram", "#"],
   ["LinkedIn", "#"],
-  ["Dribbble", "#"],
+  ["Email", "mailto:hello@lorenpierce.com"],
 ];
 
 /* One copy of the name loop. Two copies side by side scroll -50% for a seamless loop. */
@@ -62,7 +62,7 @@ export default function Footer() {
         </RiseText>
         <RiseText as="ul" delay={0.09}>
           {socials.map(([label, href]) => (
-            <li key={label}><a href={href} target="_blank" rel="noopener">{label}</a></li>
+            <li key={label}><a href={href} {...(href.startsWith("mailto:") ? {} : { target: "_blank", rel: "noopener" })}>{label}</a></li>
           ))}
         </RiseText>
       </div>

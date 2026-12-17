@@ -374,8 +374,8 @@ img { display: block; max-width: 100%; }
   margin-top: var(--space);
   margin-bottom: var(--space);
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr);
-  gap: clamp(1.5rem, 3vw, 3rem);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+  gap: clamp(2rem, 5vw, 6rem);
 }
 
 /* Heading, places and button stay pinned on the left while the photos scroll past */
@@ -405,16 +405,20 @@ img { display: block; max-width: 100%; }
 .places li { color: var(--dim); }
 .places li.is-active { color: var(--ink); }
 
-.work__col {
+/* One editorial column: every photo has its own width and sideways offset (set in FeaturedWork.jsx) */
+.work__gallery {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: clamp(5rem, 10vw, 10rem);
+  padding-top: clamp(2rem, 8vh, 6rem);
 }
 
-/* Middle column starts lower so the two photo columns are staggered */
-.work__col--middle { padding-top: clamp(8rem, 22vw, 22rem); }
+.shot {
+  width: var(--shot-w, 100%);
+  margin-left: var(--shot-x, 0);
+}
 
-.work__col .caption { margin-top: 1rem; }
+.shot .caption { margin-top: 1rem; }
 
 /* ---------- Footer ---------- */
 
@@ -591,7 +595,8 @@ img { display: block; max-width: 100%; }
   .pop--end { align-self: flex-start; }
   .media--pano { aspect-ratio: 16 / 9; }
 
-  .work__col--middle { padding-top: 0; }
+  .work__gallery { gap: var(--space-sm); padding-top: 0; }
+  .shot { width: 100%; margin-left: 0; }
   .work__intro { position: static; height: auto; justify-content: flex-start; gap: var(--space-sm); }
 
   .footer__links { flex-wrap: wrap; }

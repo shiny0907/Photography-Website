@@ -1,8 +1,21 @@
 import { useFitText } from "../hooks/useFitText.js";
 import { useReveal } from "../hooks/useReveal.js";
-import { Media, Star } from "./Bits.jsx";
+import { useScrollShuffle } from "../hooks/useScrollShuffle.js";
+import { Star } from "./Bits.jsx";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
+
+/* The hero photo: wipes in on load, then flips to a random trip photo as you scroll */
+function HeroPhoto() {
+  const wipe = useReveal({ delay: 0.15 });
+  const imgRef = useScrollShuffle(photos.heroPool);
+
+  return (
+    <div ref={wipe.ref} className={`media media--hero wipe ${wipe.className}`} style={wipe.style}>
+      <img ref={imgRef} src={photos.hero.src} alt={photos.hero.alt} />
+    </div>
+  );
+}
 
 export default function Hero() {
   const fitRef = useFitText();
@@ -23,7 +36,7 @@ export default function Hero() {
       </h1>
 
       <div className="hero__bottom">
-        <Media photo={photos.hero} variant="hero" delay={0.15} />
+        <HeroPhoto />
 
         <div className="hero__intro">
           <Pop delay={0.25}>
@@ -38,15 +51,14 @@ export default function Hero() {
               aria-hidden="true"
             >
               {/* shaft stops short of the corner so its square end hides inside the arrowhead */}
-            <path d="M54 10 19 45" />
+              <path d="M54 10 19 45" />
               <path d="M16 22v26h26" />
             </svg>
           </Pop>
           <RiseText delay={0.3}>
-            Loren Pierce is a passionate photographer known for capturing authentic moments
-            with depth and creativity. From portraits to landscapes, every frame brings a
-            story to life through powerful visual storytelling that connects emotionally
-            with viewers.
+            Loren Pierce is a travel and street photographer chasing the moment a city shows
+            its character: Gothic spires over Prague, neon in Tokyo, jeepneys weaving through
+            Manila. Every frame is built on light, structure and patience.
           </RiseText>
         </div>
       </div>

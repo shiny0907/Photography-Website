@@ -1,33 +1,53 @@
+import { useEffect, useRef, useState } from "react";
 import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
 
 const places = ["Prague", "Berlin", "New York", "Japan", "Philippines"];
 
-function Photo({ photo, variant }) {
-  return (
-    <figure>
-      <Media photo={photo} variant={variant} />
-      <figcaption>
-        <Caption title={photo.title} place={photo.place} />
-      </figcaption>
-    </figure>
-  );
-}
+/*
+  Editorial zigzag: each photo gets its own width and sideways offset (in % of the column),
+  so the column reads like a magazine spread instead of a rigid grid.
+*/
+const LAYOUT = [
+  { width: 80, left: 0 },
+  { width: 44, left: 50 },
+  { width: 70, left: 12 },
+  { width: 42, left: 4 },
+  { width: 74, left: 26 },
+  { width: 62, left: 6 },
+];
+
+const VARIANT = { wide: "landscape", tall: "portrait" };
 
 export default function FeaturedWork() {
-  const { middle, right } = photos.featured;
+  const shots = photos.featured;
+  const [active, setActive] = useState(shots[0]?.region);
+  const figures = useRef([]);
+
+  // The place whose photo crosses the middle of the screen lights up in the pinned list
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.dataset.region);
+        });
+      },
+      { rootMargin: "-50% 0px -50% 0px" }
+    );
+    figures.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
 
   return (
     <section className="work wrap" id="work">
       <div className="work__intro">
-        <SectionHead label="My Featured Work">
-          <Dim>Through the</Dim> lens <Dim>of</Dim> adventure <Dim>and</Dim> human{" "}
-          <Dim>connection</Dim>
+        <SectionHead label="Featured Work">
+          <Dim>Five</Dim> places, <Dim>one</Dim> way <Dim>of</Dim> seeing
         </SectionHead>
         <RiseText as="ul" className="places">
-          {places.map((p, i) => (
-            <li key={p} className={i === 0 ? "is-active" : ""}>{p}</li>
+          {places.map((p) => (
+            <li key={p} className={p === active ? "is-active" : ""}>{p}</li>
           ))}
         </RiseText>
         <Pop>
@@ -35,16 +55,24 @@ export default function FeaturedWork() {
         </Pop>
       </div>
 
-      <div className="work__col work__col--middle">
-        {middle.map((p) => (
-          <Photo key={p.src} photo={p} variant="portrait" />
-        ))}
-      </div>
-
-      <div className="work__col">
-        {right.map((p) => (
-          <Photo key={p.src} photo={p} variant="photo" />
-        ))}
+      <div className="work__gallery">
+        {shots.map((shot, i) => {
+          const { width, left } = LAYOUT[i % LAYOUT.length];
+          return (
+            <figure
+              key={shot.src}
+              ref={(el) => (figures.current[i] = el)}
+              data-region={shot.region}
+              className="shot"
+              style={{ "--shot-w": `${width}%`, "--shot-x": `${left}%` }}
+            >
+              <Media photo={shot} variant={VARIANT[shot.shape]} />
+              <figcaption>
+                <Caption title={shot.title} place={shot.place} />
+              </figcaption>
+            </figure>
+          );
+        })}
       </div>
     </section>
   );

@@ -2,15 +2,15 @@ import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
 import { RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
 
-const topics = ["Nature", "Sports", "Travel"];
+const topics = ["Streets", "Architecture", "Nature"];
 
 export default function Expertise() {
   return (
     <section className="expertise dark wrap-inset" id="services">
       <div className="expertise__text">
-        <SectionHead label="My Expertise">
-          <Dim>When</Dim> moments <Dim>captured</Dim> <Dim>every dreams</Dim> crafted{" "}
-          <Dim>into</Dim> beautiful <Dim>reality</Dim>
+        <SectionHead label="What I Shoot">
+          <Dim>Old</Dim> cities, <Dim>new</Dim> light, <Dim>and the</Dim> life{" "}
+          <Dim>in between</Dim>
         </SectionHead>
         <Caption {...photos.expertiseCaption} />
       </div>

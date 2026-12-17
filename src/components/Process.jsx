@@ -4,16 +4,16 @@ import { photos } from "../data/photos.js";
 
 const steps = [
   {
-    title: "01. Capture",
-    text: "Raw moments captured with technical expertise and artistic vision, ensuring the foundation for exceptional imagery.",
+    title: "01. Wander",
+    text: "Walking a city early and late, on foot, learning its rhythm before the camera ever comes up.",
   },
   {
-    title: "02. Refine",
-    text: "Meticulous color grading and composition adjustments to enhance the emotional impact of each photograph.",
+    title: "02. Wait",
+    text: "Holding a frame until the light, the crowd and the architecture all fall into place.",
   },
   {
-    title: "03. Deliver",
-    text: "Final artwork delivered in multiple formats, ready for print or digital display with preserved quality.",
+    title: "03. Refine",
+    text: "A careful edit that keeps color true and the mood intact, ready for print or screen.",
   },
 ];
 
@@ -23,14 +23,13 @@ export default function Process() {
   return (
     <section className="process wrap">
       <div className="split">
-        <SectionHead label="My Process">
-          Refining <Dim>Beauty</Dim> in Every Detail
+        <SectionHead label="How I Work">
+          Patience, <Dim>Light</Dim> and Honest Color
         </SectionHead>
         <RiseText className="body-copy" delay={0.27}>
-          Loren's editing process is where creativity meets precision. Every photo is
-          thoughtfully refined to enhance color, light, and emotion, bringing out the full
-          story behind each shot. It's not just about polishing an image; it's about
-          transforming it into something timeless.
+          Loren explores on foot, crossing a city end to end and coming back to the same corner
+          at different hours until the light and the street line up. The edit stays restrained:
+          true colors, straight lines, nothing the place didn't already have.
         </RiseText>
       </div>
 
@@ -48,7 +47,7 @@ export default function Process() {
         <div className="panorama__side">
           <Caption title={pano.title} place={pano.place} className="caption--right" />
           <Pop className="pop--end">
-            <a href="#contact" className="btn">My Services</a>
+            <a href="#contact" className="btn">Work With Me</a>
           </Pop>
         </div>
       </div>

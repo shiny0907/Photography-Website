@@ -2,29 +2,40 @@
   Every photo on the site lives here.
   Leave `src` empty ("") and the slot shows as a blank placeholder.
   To add a photo: drop the file in /public/photos/ and set src to photo("your-file.jpg").
-  Rule: no photos of Loren's own crew posing; strangers in the background are fine.
+  Privacy rule: no photos of Loren, family or friends. Strangers in the background are fine.
 */
 
 // Works both locally and on GitHub Pages (where the site lives under /Photography-Website/)
 const photo = (file) => `${import.meta.env.BASE_URL}photos/${file}`;
+
+// Hero shuffle pool: landscape shots from all five trips, flipped through as you scroll.
+// Files live in /public/photos/hero/ (P = Prague, B = Berlin, N = New York, H = Philippines, J = Japan).
+const HERO_POOL = [
+  "P45", "P12", "P60", "P57", "P47",
+  "B62", "B4", "B25", "B49",
+  "N2", "N23", "N73", "N103", "N111",
+  "H3", "H4", "H28", "H98", "H131",
+  "J79", "J22", "J16", "J40", "J94", "J137", "J31",
+];
 
 export const photos = {
   hero: {
     src: photo("prague-castle-river.jpg"),
     alt: "Prague Castle above the red rooftops of Malá Strana, with a tour boat on the Vltava",
   },
+  heroPool: HERO_POOL.map((id) => photo(`hero/${id}.jpg`)),
 
   expertise: [
     {
-      src: photo("prague-castle-skyline.jpg"),
-      alt: "Prague Castle and St. Vitus Cathedral on the skyline across the Vltava river",
+      src: photo("kyoto-bamboo.jpg"),
+      alt: "Tall green bamboo stalks crowding a grove in Kyoto",
     },
     {
-      src: photo("prague-rooftops-hills.jpg"),
-      alt: "Red-tiled rooftops of Prague's Lesser Town with the green dome of St. Nicholas Church",
+      src: photo("manila-chinatown.jpg"),
+      alt: "Red lanterns strung over a busy Manila Chinatown street packed with motorbikes",
     },
   ],
-  expertiseCaption: { title: "Prague Castle", place: "Prague, Czechia" },
+  expertiseCaption: { title: "Bamboo Grove", place: "Kyoto, Japan" },
 
   panorama: {
     src: photo("prague-rooftops-wide.jpg"),
@@ -33,47 +44,56 @@ export const photos = {
     place: "Prague, Czechia",
   },
 
-  // 6 photos: 3 tall ones in the middle column, 3 wide ones on the right
-  featured: {
-    middle: [
-      {
-        src: photo("prague-tyn-church.jpg"),
-        alt: "The twin Gothic spires of Týn Church rising over a crowded Old Town Square",
-        title: "Týn Church",
-        place: "Prague, Czechia",
-      },
-      {
-        src: photo("berlin-tv-tower.jpg"),
-        alt: "Berlin TV Tower against a deep blue sky with drifting clouds",
-        title: "Berlin TV Tower",
-        place: "Berlin, Germany",
-      },
-      {
-        src: photo("prague-astronomical-clock.jpg"),
-        alt: "Prague Astronomical Clock on the Old Town Hall tower, with visitors below",
-        title: "Astronomical Clock",
-        place: "Prague, Czechia",
-      },
-    ],
-    right: [
-      {
-        src: photo("prague-st-vitus.jpg"),
-        alt: "St. Vitus Cathedral seen from below, its Gothic spires against a deep blue sky",
-        title: "St. Vitus Cathedral",
-        place: "Prague, Czechia",
-      },
-      {
-        src: photo("berlin-cathedral-spree.jpg"),
-        alt: "Berlin Cathedral and its green dome beyond the Spree river, under a cloudy sky",
-        title: "Berlin Cathedral",
-        place: "Berlin, Germany",
-      },
-      {
-        src: photo("berlin-brandenburg-gate.jpg"),
-        alt: "The Brandenburg Gate columns and quadriga under a cloudy sky",
-        title: "Brandenburg Gate",
-        place: "Berlin, Germany",
-      },
-    ],
-  },
+  // Featured Work: one editorial column. `region` must match a name in the places list;
+  // that name lights up while its photo is in the middle of the screen.
+  featured: [
+    {
+      region: "Prague",
+      shape: "wide",
+      src: photo("prague-st-vitus.jpg"),
+      alt: "St. Vitus Cathedral seen from below, its Gothic spires against a deep blue sky",
+      title: "St. Vitus Cathedral",
+      place: "Prague, Czechia",
+    },
+    {
+      region: "Berlin",
+      shape: "tall",
+      src: photo("berlin-tv-tower.jpg"),
+      alt: "Berlin TV Tower against a deep blue sky with drifting clouds",
+      title: "Berlin TV Tower",
+      place: "Berlin, Germany",
+    },
+    {
+      region: "New York",
+      shape: "wide",
+      src: photo("nyc-times-square.jpg"),
+      alt: "Times Square billboards above red umbrellas and crowds",
+      title: "Times Square",
+      place: "New York, USA",
+    },
+    {
+      region: "Japan",
+      shape: "tall",
+      src: photo("kyoto-kinkakuji.jpg"),
+      alt: "The golden Kinkaku-ji pavilion reflected in its pond, framed by pine trees",
+      title: "Kinkaku-ji",
+      place: "Kyoto, Japan",
+    },
+    {
+      region: "Japan",
+      shape: "wide",
+      src: photo("tokyo-shibuya-crossing.jpg"),
+      alt: "Crowds streaming across the Shibuya scramble crossing, seen from above",
+      title: "Shibuya Crossing",
+      place: "Tokyo, Japan",
+    },
+    {
+      region: "Philippines",
+      shape: "wide",
+      src: photo("manila-jeepney.jpg"),
+      alt: "A chrome jeepney painted with purple and blue graphics, parked under trees",
+      title: "Jeepney",
+      place: "Manila, Philippines",
+    },
+  ],
 };
