@@ -1,4 +1,6 @@
-import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
+import { useEffect, useRef, useState } from "react";
+import { Caption, Dim, SectionHead } from "./Bits.jsx";
+import { useReveal } from "../hooks/useReveal.js";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
 
@@ -17,9 +19,94 @@ const steps = [
   },
 ];
 
-export default function Process() {
-  const pano = photos.panorama;
+const SLIDE_MS = 5000; // how long each panorama stays up
 
+/*
+  The wide strip: one photo at a time, the next wiping up over it every few seconds.
+  It only turns while it is on screen, and only once the next photo has downloaded.
+*/
+function usePanoramaTurns(count) {
+  const box = useRef(null);
+  const [turn, setTurn] = useState({ current: 0, prev: -1 });
+  const at = useRef(0);
+  const [armed, setArmed] = useState(false); // true once on screen: start fetching the rest
+
+  useEffect(() => {
+    if (count < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let onScreen = false;
+    let timer;
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      if (onScreen) setArmed(true);
+      clearTimeout(timer);
+      if (onScreen) schedule();
+    });
+    const schedule = () => {
+      timer = setTimeout(advance, SLIDE_MS);
+    };
+    const advance = () => {
+      if (!onScreen || document.hidden) return schedule();
+      const from = at.current;
+      const next = (from + 1) % count;
+      const img = box.current?.querySelectorAll("img")[next];
+      const go = () => {
+        at.current = next;
+        setTurn({ current: next, prev: from });
+        schedule();
+      };
+      if (img?.complete && img.naturalWidth) go();
+      else img?.decode().then(go, go);
+    };
+    io.observe(box.current);
+    return () => {
+      io.disconnect();
+      clearTimeout(timer);
+    };
+  }, [count]);
+
+  return { box, armed, ...turn };
+}
+
+function Panorama({ slides }) {
+  const wipe = useReveal();
+  const { box, armed, current, prev } = usePanoramaTurns(slides.length);
+  const slide = slides[current];
+  const pad = (n) => String(n).padStart(2, "0");
+
+  return (
+    <div className="panorama">
+      <div ref={wipe.ref} className={`media media--pano wipe ${wipe.className}`} style={wipe.style}>
+        <div ref={box} className="pano-slides">
+          {slides.map((p, i) => (
+            <img
+              key={p.src}
+              src={p.src}
+              alt={i === current ? p.alt : ""}
+              aria-hidden={i !== current}
+              loading={i === 0 || armed ? "eager" : "lazy"}
+              decoding="async"
+              className={i === current ? "is-current" : i === prev ? "is-prev" : ""}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="panorama__side">
+        <div className="caption--right">
+          <Caption key={slide.src} title={slide.title} place={slide.place} />
+          <p className="pano-count" aria-hidden="true">
+            {pad(current + 1)} <span>/ {pad(slides.length)}</span>
+          </p>
+        </div>
+        <Pop className="pop--end">
+          <a href="#contact" className="btn">Get in Touch</a>
+        </Pop>
+      </div>
+    </div>
+  );
+}
+
+export default function Process() {
   return (
     <section className="process wrap">
       <div className="split">
@@ -42,15 +129,7 @@ export default function Process() {
         ))}
       </ol>
 
-      <div className="panorama">
-        <Media photo={pano} variant="pano" />
-        <div className="panorama__side">
-          <Caption title={pano.title} place={pano.place} className="caption--right" />
-          <Pop className="pop--end">
-            <a href="#contact" className="btn">Get in Touch</a>
-          </Pop>
-        </div>
-      </div>
+      <Panorama slides={photos.panorama} />
     </section>
   );
 }

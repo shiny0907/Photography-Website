@@ -122,6 +122,14 @@ img { display: block; max-width: 100%; }
   font-size: 1.05rem;
   padding: 0.85rem 1.4rem;
   border: 1px solid #cfcfcf;
+  /* hover: fills with ink from the bottom edge, like the photo wipes */
+  background: linear-gradient(var(--ink), var(--ink)) no-repeat bottom / 100% 0;
+  transition: background-size 0.45s var(--ease-reveal), color 0.3s, border-color 0.3s;
+}
+.btn:hover {
+  background-size: 100% 100%;
+  color: #fff;
+  border-color: var(--ink);
 }
 
 /* Image slots. Drop an <img> inside any .media and it fills the box. */
@@ -182,6 +190,23 @@ img { display: block; max-width: 100%; }
 .nav__links a.is-active,
 .nav__links a:hover,
 .nav__contact:hover { color: var(--ink); }
+
+/* Text links: an underline draws in from the left on hover and slides off to the right after */
+.nav__links a,
+.nav__contact,
+.footer__links a,
+.topics button {
+  background: linear-gradient(currentColor, currentColor) no-repeat right bottom / 0 1px;
+  transition: background-size 0.5s var(--ease-reveal), color 0.3s;
+}
+.nav__links a:hover,
+.nav__contact:hover,
+.footer__links a:hover,
+.topics button:hover,
+.topics li.is-active button {
+  background-size: 100% 1px;
+  background-position: left bottom;
+}
 
 .nav__contact { justify-self: end; }
 
@@ -245,7 +270,7 @@ img { display: block; max-width: 100%; }
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: clamp(2rem, 4vw, 3.5rem);
+  gap: clamp(1rem, 1.6vw, 1.5rem); /* arrow sits just above the bio, not floating */
 }
 
 .hero__intro p {
@@ -307,7 +332,6 @@ img { display: block; max-width: 100%; }
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
-  background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
@@ -316,11 +340,83 @@ img { display: block; max-width: 100%; }
 .topics button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
 
 /* Second photo bleeds off the right edge */
+/* Draggable row of photos; the next one peeks in from the right edge */
 .expertise__strip {
-  display: grid;
-  grid-template-columns: 60% 60%;
+  position: relative; /* photo offsets are measured from the row itself */
+  display: flex;
   gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  cursor: grab;
 }
+.expertise__strip::-webkit-scrollbar { display: none; }
+.expertise__strip > .media {
+  flex: 0 0 62%;
+  scroll-snap-align: start;
+}
+/* room at the end so the last photo can come all the way to the front */
+.expertise__strip::after {
+  content: "";
+  flex: 0 0 calc(38% - 2rem);
+}
+.expertise__strip img { pointer-events: none; }
+.expertise__strip.no-snap { scroll-snap-type: none; }
+.expertise__strip.is-dragging { cursor: grabbing; user-select: none; }
+
+.expertise__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.stepper__btn {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  color: var(--on-dark);
+  background: linear-gradient(var(--on-dark), var(--on-dark)) no-repeat bottom / 100% 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: background-size 0.45s var(--ease-reveal), color 0.3s, border-color 0.3s;
+}
+.stepper__btn svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.stepper__btn:hover:not(:disabled) {
+  background-size: 100% 100%;
+  color: var(--dark);
+  border-color: var(--on-dark);
+}
+.stepper__btn:disabled { opacity: 0.3; cursor: default; }
+.stepper__btn:focus { outline: none; }
+.stepper__btn:focus-visible { outline: 1px solid var(--on-dark); outline-offset: 3px; }
+
+.stepper__count,
+.pano-count {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.stepper__count span { color: var(--on-dark-dim); }
+.pano-count { margin-top: 0.9rem; font-size: 0.95rem; }
+.pano-count span { color: var(--dim); }
 
 /* ---------- Process ---------- */
 
@@ -377,6 +473,24 @@ img { display: block; max-width: 100%; }
 }
 
 .caption--right { text-align: right; }
+
+/* Panorama slides: the next photo wipes up over the last, settling from a slight zoom */
+.pano-slides { position: absolute; inset: 0; }
+.pano-slides img {
+  clip-path: inset(100% 0 0 0);
+  transform: scale(1.08);
+}
+.pano-slides img.is-prev {
+  z-index: 1;
+  clip-path: inset(0);
+  transform: none;
+}
+.pano-slides img.is-current {
+  z-index: 2;
+  clip-path: inset(0);
+  transform: none;
+  transition: clip-path 1.2s var(--ease-reveal), transform 1.8s var(--ease-reveal);
+}
 .pop--end { align-self: flex-end; }
 
 /* ---------- Featured Work ---------- */
@@ -457,7 +571,16 @@ img { display: block; max-width: 100%; }
 
 .footer__email {
   display: inline-block;
-  border-bottom: 2px solid currentColor;
+  padding-bottom: 0.08em;
+  background: linear-gradient(currentColor, currentColor) no-repeat left bottom / 100% 2px;
+}
+/* the underline slides off to the right, then draws back in from the left */
+.footer__email:hover { animation: line-redraw 0.95s var(--ease-reveal); }
+@keyframes line-redraw {
+  0% { background-size: 100% 2px; background-position: right bottom; }
+  45% { background-size: 0 2px; background-position: right bottom; }
+  46% { background-size: 0 2px; background-position: left bottom; }
+  100% { background-size: 100% 2px; background-position: left bottom; }
 }
 
 .footer__star {
@@ -476,7 +599,7 @@ img { display: block; max-width: 100%; }
   line-height: 1.8;
 }
 
-.footer__links a { color: #d6d6d6; }
+.footer__links a { color: #d6d6d6; padding-bottom: 0.1em; }
 .footer__links a:hover { color: #fff; }
 
 .marquee {
@@ -560,6 +683,8 @@ img { display: block; max-width: 100%; }
 /* Scrolled in fast: quick ease-out, no waiting */
 .rise.reveal-fast .rise-word-inner { transition-duration: 0.6s; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 .pop.reveal-fast > * { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Once risen, hand the transition over to the hover effects (button fill etc.) */
+.pop.reveal-done > * { transition: background-size 0.45s var(--ease-reveal), color 0.3s, border-color 0.3s; }
 
 /* Photos: wipe up from the bottom edge */
 .wipe {
@@ -595,8 +720,8 @@ img { display: block; max-width: 100%; }
 
   .expertise { padding-right: clamp(2.5rem, 5vw, 4.5rem); }
   .topics { align-self: flex-start; text-align: left; padding-right: 0; }
-  .expertise__strip { grid-template-columns: 1fr; }
-  .expertise__strip .media:nth-child(2) { display: none; }
+  .expertise__strip > .media { flex-basis: 84%; }
+  .expertise__strip::after { flex-basis: calc(16% - 2rem); }
 
   .split .body-copy { justify-self: start; }
   .steps { grid-template-columns: 1fr; }

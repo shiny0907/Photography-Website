@@ -16,6 +16,7 @@ export function useSmoothScroll() {
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       anchors: true,
+      allowNestedScroll: true, // sideways photo rows keep their own trackpad scrolling
     });
 
     let frame;

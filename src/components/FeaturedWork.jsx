@@ -10,12 +10,12 @@ const places = ["Prague", "Berlin", "New York", "Japan", "Philippines"];
   so the column reads like a magazine spread instead of a rigid grid.
 */
 const LAYOUT = [
-  { width: 80, left: 0 },
-  { width: 44, left: 50 },
-  { width: 70, left: 12 },
-  { width: 42, left: 4 },
-  { width: 74, left: 26 },
-  { width: 62, left: 6 },
+  { width: 46, left: 6 }, // tall
+  { width: 82, left: 18 }, // wide
+  { width: 66, left: 0 }, // wide
+  { width: 42, left: 52 }, // tall
+  { width: 76, left: 8 }, // wide
+  { width: 64, left: 30 }, // wide
 ];
 
 const VARIANT = { wide: "landscape", tall: "portrait" };

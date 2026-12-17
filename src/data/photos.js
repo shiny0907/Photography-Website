@@ -25,106 +25,77 @@ export const photos = {
   },
   heroPool: HERO_POOL.map((id) => photo(`hero/${id}.jpg`)),
 
-  // "What I Shoot": click a topic to swap in its two photos. The caption names the first photo.
+  // "What I Shoot": each topic is a row of photos you can drag through.
+  // The caption on the left follows whichever photo is at the front of the row.
   expertise: {
-    Streets: {
-      caption: { title: "Chinatown", place: "Manila, Philippines" },
-      photos: [
-        {
-          src: photo("manila-chinatown.jpg"),
-          alt: "Red lanterns strung over a busy Manila Chinatown street packed with motorbikes",
-        },
-        {
-          src: photo("hero/J31.jpg"),
-          alt: "A white car parked under glowing pink and blue karaoke signs in Tokyo at night",
-        },
-      ],
-    },
-    Architecture: {
-      caption: { title: "Bode Museum", place: "Berlin, Germany" },
-      photos: [
-        {
-          src: photo("hero/B25.jpg"),
-          alt: "The Bode Museum's dark dome and stone facade under a cloudy Berlin sky",
-        },
-        {
-          src: photo("hero/J40.jpg"),
-          alt: "An ornate black and gold temple gate in Kyoto with visitors walking through",
-        },
-      ],
-    },
-    Nature: {
-      caption: { title: "Bamboo Grove", place: "Kyoto, Japan" },
-      photos: [
-        {
-          src: photo("kyoto-bamboo.jpg"),
-          alt: "Tall green bamboo stalks crowding a grove in Kyoto",
-        },
-        {
-          src: photo("hero/J94.jpg"),
-          alt: "Forested green mountains rising behind a calm river in Kyoto",
-        },
-      ],
-    },
+    Streets: [
+      { src: photo("manila-chinatown.jpg"), title: "Chinatown", place: "Manila, Philippines",
+        alt: "Red lanterns strung over a busy Manila Chinatown street packed with motorbikes" },
+      { src: photo("hero/J31.jpg"), title: "Karaoke Row", place: "Tokyo, Japan",
+        alt: "A white car parked under glowing pink and blue karaoke signs in Tokyo at night" },
+      { src: photo("hero/N103.jpg"), title: "Carriage Stand", place: "New York, USA",
+        alt: "A horse and white carriage waiting at the edge of Central Park on a wet day" },
+      { src: photo("hero/H4.jpg"), title: "Kalesa", place: "Manila, Philippines",
+        alt: "A horse-drawn kalesa with yellow wheels crossing a sunlit street" },
+      { src: photo("hero/N2.jpg"), title: "Midtown Traffic", place: "New York, USA",
+        alt: "Traffic officers waving cars through a Midtown intersection under scaffolding" },
+    ],
+    Architecture: [
+      { src: photo("hero/B25.jpg"), title: "Bode Museum", place: "Berlin, Germany",
+        alt: "The Bode Museum's dark dome and stone facade under a cloudy Berlin sky" },
+      { src: photo("hero/J40.jpg"), title: "Temple Gate", place: "Kyoto, Japan",
+        alt: "An ornate black and gold temple gate in Kyoto with visitors walking through" },
+      { src: photo("hero/N23.jpg"), title: "St. Patrick's Cathedral", place: "New York, USA",
+        alt: "The carved Gothic front and rose window of St. Patrick's Cathedral" },
+      { src: photo("hero/P57.jpg"), title: "St. Vitus Cathedral", place: "Prague, Czechia",
+        alt: "St. Vitus Cathedral seen from below, its Gothic spires against a deep blue sky" },
+      { src: photo("hero/B4.jpg"), title: "Brandenburg Gate", place: "Berlin, Germany",
+        alt: "The columns of the Brandenburg Gate under a bright cloudy sky" },
+    ],
+    Nature: [
+      { src: photo("kyoto-bamboo.jpg"), title: "Bamboo Grove", place: "Kyoto, Japan",
+        alt: "Tall green bamboo stalks crowding a grove in Kyoto" },
+      { src: photo("hero/J94.jpg"), title: "Arashiyama Hills", place: "Kyoto, Japan",
+        alt: "Forested green mountains rising behind a calm river in Kyoto" },
+      { src: photo("hero/P60.jpg"), title: "Over the Hills", place: "Prague, Czechia",
+        alt: "Red rooftops running out to green hills on the edge of Prague" },
+      { src: photo("hero/J137.jpg"), title: "Bamboo Path", place: "Kyoto, Japan",
+        alt: "A dense wall of bamboo above a low wooden fence" },
+    ],
   },
 
-  panorama: {
-    src: photo("prague-rooftops-wide.jpg"),
-    alt: "Wide view over Prague's rooftops under a streaked blue sky",
-    title: "Prague Rooftops",
-    place: "Prague, Czechia",
-  },
+  // Panorama strip under "How I Work": these take turns, one every few seconds.
+  panorama: [
+    { src: photo("prague-rooftops-wide.jpg"), title: "Prague Rooftops", place: "Prague, Czechia",
+      alt: "Wide view over Prague's rooftops under a streaked blue sky" },
+    { src: photo("kyoto-garden.jpg"), title: "Castle Garden", place: "Kyoto, Japan",
+      alt: "A stone garden and still pond in front of a traditional Japanese hall" },
+    { src: photo("nyc-midtown.jpg"), title: "Midtown", place: "New York, USA",
+      alt: "Pedestrians crossing in front of a vintage car under a red tent in Midtown" },
+    { src: photo("manila-jeepney-overpass.jpg"), title: "Under the Overpass", place: "Manila, Philippines",
+      alt: "A silver jeepney passing beneath an elevated road" },
+  ],
 
   // Featured Work: one editorial column. `region` must match a name in the places list;
   // that name lights up while its photo is in the middle of the screen.
   featured: [
-    {
-      region: "Prague",
-      shape: "wide",
-      src: photo("prague-st-vitus.jpg"),
-      alt: "St. Vitus Cathedral seen from below, its Gothic spires against a deep blue sky",
-      title: "St. Vitus Cathedral",
-      place: "Prague, Czechia",
-    },
-    {
-      region: "Berlin",
-      shape: "tall",
-      src: photo("berlin-tv-tower.jpg"),
-      alt: "Berlin TV Tower against a deep blue sky with drifting clouds",
-      title: "Berlin TV Tower",
-      place: "Berlin, Germany",
-    },
-    {
-      region: "New York",
-      shape: "wide",
-      src: photo("nyc-times-square.jpg"),
-      alt: "Times Square billboards above red umbrellas and crowds",
-      title: "Times Square",
-      place: "New York, USA",
-    },
-    {
-      region: "Japan",
-      shape: "tall",
-      src: photo("kyoto-kinkakuji.jpg"),
+    { region: "Prague", shape: "tall", src: photo("prague-tyn-church.jpg"),
+      alt: "The twin spires of the Týn Church rising over Old Town Square and its crowds",
+      title: "Týn Church", place: "Prague, Czechia" },
+    { region: "Berlin", shape: "wide", src: photo("berlin-cathedral.jpg"),
+      alt: "Berlin Cathedral's green dome at the end of the Spree under a stormy sky",
+      title: "Berlin Cathedral", place: "Berlin, Germany" },
+    { region: "New York", shape: "wide", src: photo("nyc-times-square-wide.jpg"),
+      alt: "Times Square's towers of billboards above a crowd and a red tour bus",
+      title: "Times Square", place: "New York, USA" },
+    { region: "Japan", shape: "tall", src: photo("kyoto-kinkakuji.jpg"),
       alt: "The golden Kinkaku-ji pavilion reflected in its pond, framed by pine trees",
-      title: "Kinkaku-ji",
-      place: "Kyoto, Japan",
-    },
-    {
-      region: "Japan",
-      shape: "wide",
-      src: photo("tokyo-shibuya-crossing.jpg"),
+      title: "Kinkaku-ji", place: "Kyoto, Japan" },
+    { region: "Japan", shape: "wide", src: photo("tokyo-shibuya-crossing.jpg"),
       alt: "Crowds streaming across the Shibuya scramble crossing, seen from above",
-      title: "Shibuya Crossing",
-      place: "Tokyo, Japan",
-    },
-    {
-      region: "Philippines",
-      shape: "wide",
-      src: photo("manila-jeepney.jpg"),
-      alt: "A chrome jeepney painted with purple and blue graphics, parked under trees",
-      title: "Jeepney",
-      place: "Manila, Philippines",
-    },
+      title: "Shibuya Crossing", place: "Tokyo, Japan" },
+    { region: "Philippines", shape: "wide", src: photo("manila-folk-dance.jpg"),
+      alt: "Three folk dancers in pink, blue and gold gowns swirling with tambourines raised",
+      title: "Folk Dance", place: "Manila, Philippines" },
   ],
 };
