@@ -1,14 +1,14 @@
 import { useFitText } from "../hooks/useFitText.js";
 import { useReveal } from "../hooks/useReveal.js";
-import { useScrollShuffle } from "../hooks/useScrollShuffle.js";
+import { useCursorShuffle } from "../hooks/useCursorShuffle.js";
 import { Star } from "./Bits.jsx";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
 
-/* The hero photo: wipes in on load, then flips to a random trip photo as you scroll */
+/* The hero photo: wipes in on load, then flips to a random trip photo as the cursor moves */
 function HeroPhoto() {
   const wipe = useReveal({ delay: 0.15 });
-  const imgRef = useScrollShuffle(photos.heroPool);
+  const imgRef = useCursorShuffle(photos.heroPool);
 
   return (
     <div ref={wipe.ref} className={`media media--hero wipe ${wipe.className}`} style={wipe.style}>

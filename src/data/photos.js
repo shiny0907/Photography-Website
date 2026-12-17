@@ -8,7 +8,7 @@
 // Works both locally and on GitHub Pages (where the site lives under /Photography-Website/)
 const photo = (file) => `${import.meta.env.BASE_URL}photos/${file}`;
 
-// Hero shuffle pool: landscape shots from all five trips, flipped through as you scroll.
+// Hero shuffle pool: landscape shots from all five trips, flipped through as the cursor moves.
 // Files live in /public/photos/hero/ (P = Prague, B = Berlin, N = New York, H = Philippines, J = Japan).
 const HERO_POOL = [
   "P45", "P12", "P60", "P57", "P47",
@@ -25,17 +25,48 @@ export const photos = {
   },
   heroPool: HERO_POOL.map((id) => photo(`hero/${id}.jpg`)),
 
-  expertise: [
-    {
-      src: photo("kyoto-bamboo.jpg"),
-      alt: "Tall green bamboo stalks crowding a grove in Kyoto",
+  // "What I Shoot": click a topic to swap in its two photos. The caption names the first photo.
+  expertise: {
+    Streets: {
+      caption: { title: "Chinatown", place: "Manila, Philippines" },
+      photos: [
+        {
+          src: photo("manila-chinatown.jpg"),
+          alt: "Red lanterns strung over a busy Manila Chinatown street packed with motorbikes",
+        },
+        {
+          src: photo("hero/J31.jpg"),
+          alt: "A white car parked under glowing pink and blue karaoke signs in Tokyo at night",
+        },
+      ],
     },
-    {
-      src: photo("manila-chinatown.jpg"),
-      alt: "Red lanterns strung over a busy Manila Chinatown street packed with motorbikes",
+    Architecture: {
+      caption: { title: "Bode Museum", place: "Berlin, Germany" },
+      photos: [
+        {
+          src: photo("hero/B25.jpg"),
+          alt: "The Bode Museum's dark dome and stone facade under a cloudy Berlin sky",
+        },
+        {
+          src: photo("hero/J40.jpg"),
+          alt: "An ornate black and gold temple gate in Kyoto with visitors walking through",
+        },
+      ],
     },
-  ],
-  expertiseCaption: { title: "Bamboo Grove", place: "Kyoto, Japan" },
+    Nature: {
+      caption: { title: "Bamboo Grove", place: "Kyoto, Japan" },
+      photos: [
+        {
+          src: photo("kyoto-bamboo.jpg"),
+          alt: "Tall green bamboo stalks crowding a grove in Kyoto",
+        },
+        {
+          src: photo("hero/J94.jpg"),
+          alt: "Forested green mountains rising behind a calm river in Kyoto",
+        },
+      ],
+    },
+  },
 
   panorama: {
     src: photo("prague-rooftops-wide.jpg"),

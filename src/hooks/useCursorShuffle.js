@@ -1,16 +1,18 @@
 import { useEffect, useRef } from "react";
 
 /*
-  Swaps an <img> to a random photo from `pool` as the page scrolls.
-  The swap happens every STEP pixels of scrolling, so the faster you scroll,
-  the faster the photos flip. It only runs while the image is on screen,
-  and only uses photos that have finished downloading (no blank flashes).
+  Swaps an <img> to a random photo from `pool` as the cursor moves.
+  Every STEP pixels of cursor travel = one new photo, so a slow cursor flips slowly
+  and a fast one flips faster, capped at one change per MIN_GAP so it never strobes.
+  Phones and tablets have no cursor, so there the page scroll drives it instead.
+  Only runs while the image is on screen, and only uses photos that have finished
+  downloading (no blank flashes).
 */
 
-const STEP = 70; // px of scrolling per photo change
-const MIN_GAP = 45; // ms between changes, so a hard fling never turns into a strobe
+const STEP = 140; // px of cursor (or scroll) travel per photo change
+const MIN_GAP = 140; // ms between changes: at most ~7 photos a second
 
-export function useScrollShuffle(pool) {
+export function useCursorShuffle(pool) {
   const imgRef = useRef(null);
 
   useEffect(() => {
@@ -47,40 +49,48 @@ export function useScrollShuffle(pool) {
       return src;
     };
 
-    let lastY = window.scrollY;
     let travelled = 0;
     let lastSwap = 0;
-    let frame = 0;
 
-    const update = (now) => {
-      frame = 0;
-      const y = window.scrollY;
-      travelled += Math.abs(y - lastY);
-      lastY = y;
-
+    const advance = (distance) => {
       const rect = img.getBoundingClientRect();
-      const onScreen = rect.bottom > 0 && rect.top < window.innerHeight;
-      if (!onScreen) {
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
         travelled = 0;
         return;
       }
+      travelled += distance;
+      const now = performance.now();
       if (travelled >= STEP && now - lastSwap >= MIN_GAP && ready.length > 1) {
         img.src = next();
-        travelled %= STEP;
+        travelled = 0; // drop the extra so a fling doesn't queue up a burst
         lastSwap = now;
       }
     };
 
+    const hasCursor = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let lastX = null;
+    let lastY = null;
+    let lastScroll = window.scrollY;
+
+    const onPointerMove = (e) => {
+      if (lastX !== null) advance(Math.hypot(e.clientX - lastX, e.clientY - lastY));
+      lastX = e.clientX;
+      lastY = e.clientY;
+    };
     const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+      const y = window.scrollY;
+      advance(Math.abs(y - lastScroll));
+      lastScroll = y;
     };
 
-    window.addEventListener("scroll", onScroll, { passive: true });
+    if (hasCursor) window.addEventListener("pointermove", onPointerMove, { passive: true });
+    else window.addEventListener("scroll", onScroll, { passive: true });
+
     return () => {
       cancelled = true;
       (window.cancelIdleCallback || clearTimeout)(idleId);
+      window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(frame);
     };
   }, [pool]);
 

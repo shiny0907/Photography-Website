@@ -47,7 +47,7 @@ export default function Process() {
         <div className="panorama__side">
           <Caption title={pano.title} place={pano.place} className="caption--right" />
           <Pop className="pop--end">
-            <a href="#contact" className="btn">Work With Me</a>
+            <a href="#contact" className="btn">Get in Touch</a>
           </Pop>
         </div>
       </div>

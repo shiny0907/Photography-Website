@@ -1,10 +1,14 @@
+import { useState } from "react";
 import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
 import { RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
 
-const topics = ["Streets", "Architecture", "Nature"];
+const topics = Object.keys(photos.expertise); // Streets, Architecture, Nature
 
 export default function Expertise() {
+  const [topic, setTopic] = useState(topics[0]);
+  const { caption, photos: shots } = photos.expertise[topic];
+
   return (
     <section className="expertise dark wrap-inset" id="services">
       <div className="expertise__text">
@@ -12,18 +16,24 @@ export default function Expertise() {
           <Dim>Old</Dim> cities, <Dim>new</Dim> light, <Dim>and the</Dim> life{" "}
           <Dim>in between</Dim>
         </SectionHead>
-        <Caption {...photos.expertiseCaption} />
+        {/* keyed by topic so the caption rises in again on every switch */}
+        <Caption key={topic} {...caption} />
       </div>
 
       <div className="expertise__side">
         <RiseText as="ul" className="topics">
-          {topics.map((t, i) => (
-            <li key={t} className={i === 0 ? "is-active" : ""}>{t}</li>
+          {topics.map((t) => (
+            <li key={t} className={t === topic ? "is-active" : ""}>
+              <button type="button" aria-pressed={t === topic} onClick={() => setTopic(t)}>
+                {t}
+              </button>
+            </li>
           ))}
         </RiseText>
         <div className="expertise__strip">
-          {photos.expertise.map((p, i) => (
-            <Media key={i} photo={p} variant="landscape" delay={i * 0.12} />
+          {shots.map((p, i) => (
+            // keyed by photo so each switch plays the wipe again
+            <Media key={p.src} photo={p} variant="landscape" delay={i * 0.12} />
           ))}
         </div>
       </div>
