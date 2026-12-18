@@ -52,7 +52,6 @@ const faqs = [
   },
 ];
 
-const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /*
@@ -98,11 +97,10 @@ function ServiceWheel() {
       const css = getComputedStyle(names.current);
       const fs = parseFloat(css.fontSize);
       const SMALL = parseFloat(css.getPropertyValue("--small")) || 0.4; // size of the names that aren't selected
-      // the selected name lines up with the top of the paragraph beside it (stacked on phones: a third down)
-      const box = names.current.getBoundingClientRect();
-      const copy = section.current.querySelector(".wheel__copy");
-      const side = copy && copy.getBoundingClientRect().left > box.right;
-      const anchor = side ? copy.getBoundingClientRect().top - box.top + fs * 0.5 : box.height * 0.36;
+      // a little above the middle of the column, clear of the nav when it slides back in;
+      // stacked on phones, the wheel sits in its own short band with the selected name near the top
+      const stacked = matchMedia("(max-width: 900px)").matches;
+      const anchor = stacked ? fs * (0.8 + SMALL) : names.current.clientHeight * 0.42;
       const near = fs * (0.75 + SMALL / 2); // centre of the selected name to its neighbours
       const step = fs * SMALL * 1.55; // between the small names
       items.current.forEach((node, k) => {
@@ -158,39 +156,33 @@ function ServiceWheel() {
           ))}
         </ul>
 
-        <div className="wheel__info">
-          <div className="wheel__top">
-            <div className="wheel__meta">
-              <span>{pad(active + 1)} <span className="dim">/ {pad(N)}</span></span>
-            </div>
-            <div key={active} className="wheel__copy">
-              <RiseText className="body-copy">{s.text}</RiseText>
-              <RiseText as="ul" className="wheel__included" delay={0.09}>
-                {s.included.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </RiseText>
-            </div>
-            <Pop>
-              <a href="#contact" className="btn">Get in Touch for a Quote</a>
-            </Pop>
-          </div>
+        <div key={active} className="wheel__copy">
+          <RiseText className="body-copy">{s.text}</RiseText>
+          <RiseText as="ul" className="wheel__included" delay={0.09}>
+            {s.included.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </RiseText>
+        </div>
 
-          <div className="media wheel__photo">
-            <div className="pano-slides">
-              {photos.services.map((ph, i) => (
-                <img
-                  key={ph.src}
-                  src={ph.src}
-                  alt={i === active ? ph.alt : ""}
-                  aria-hidden={i !== active}
-                  decoding="async"
-                  className={i === active ? "is-current" : i === prev.current ? "is-prev" : ""}
-                />
-              ))}
-            </div>
+        <div className="media wheel__photo">
+          <div className="pano-slides">
+            {photos.services.map((ph, i) => (
+              <img
+                key={ph.src}
+                src={ph.src}
+                alt={i === active ? ph.alt : ""}
+                aria-hidden={i !== active}
+                decoding="async"
+                className={i === active ? "is-current" : i === prev.current ? "is-prev" : ""}
+              />
+            ))}
           </div>
         </div>
+
+        <Pop className="wheel__cta">
+          <a href="#contact" className="btn">Get in Touch for a Quote</a>
+        </Pop>
       </div>
     </section>
   );
