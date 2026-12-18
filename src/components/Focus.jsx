@@ -8,8 +8,12 @@ import { getLenis } from "../hooks/useSmoothScroll.js";
   so you still see a photo on the left and one on the right.
   - drag, scroll, or use the arrow keys to move through it (it loops, like the row).
     The camera rides a spring: whatever you do only changes where it is heading, and it
-    glides there, so moving never stops and restarts. The zoom blends from one photo's
-    size to the next as it passes between them.
+    glides there, so moving never stops and restarts.
+  - Calm to move through: in photo mode every photo is the same height at one fixed zoom,
+    so moving is a plain sideways slide. Nothing grows, shrinks or bobs while you travel.
+  - The photo in the middle is at full strength; the others are faded back, and their
+    pictures drift a little inside their frames as they pass (depth). The middle one is
+    always shown whole, uncropped.
   - the mini row at the bottom shows all the photos; the square marks the one you're on,
     and clicking any of them flies there (zooming out a little on long trips, like a map)
   - Close or Esc flies back out to the page
@@ -29,8 +33,10 @@ const smoothstep = (a, b, t) => {
 };
 
 const AIR = 16; // px kept free between the photo you're on and the mini row
-// ...and at most 60% of the width (78% on phones), so its neighbours still show
-const fillW = () => (innerWidth < 700 ? 0.78 : 0.6);
+// The widest photo takes at most 60% of the width (88% on phones), so neighbours still show
+const fillW = () => (innerWidth < 700 ? 0.88 : 0.6);
+const FADE = 0.6; // neighbours fade to 40%
+const DRIFT = 0.07; // ...and their pictures are 7% larger inside the frame, drifting as they pass
 const OPEN_MS = 1150;
 const CLOSE_MS = 950;
 const NEAR = 2; // full-size files load for the photo you're on and 2 either side
@@ -70,16 +76,19 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     // Sizes of the row on the page (unhovered), in page pixels
     const rowH = row.box.querySelector(".row__probe").offsetHeight;
     const gapPage = parseFloat(getComputedStyle(row.track).columnGap) || 16;
-    const pw = place.photos.map((p, k) => rowH * sizes[k] * p.ratio);
     const ph = sizes.map((f) => rowH * f);
+    const ratio = place.photos.map((p) => p.ratio);
 
-    // How much photo k is magnified when you're on it (page px -> screen px)
-    const zoomFor = (k) => Math.min((stage().h - AIR) / ph[k], (fillW() * innerWidth) / pw[k]);
-    // The copy is built at the largest magnification, so the camera only ever scales it
-    // down: every photo stays crisp
-    const K = Math.max(...place.photos.map((_, k) => zoomFor(k)));
-    const gap = gapPage * K;
-    const loopW = pw.reduce((sum, w) => sum + w * K + gap, 0);
+    // Photo mode: every photo the same height, as tall as fits (unless the widest photo
+    // would then be too wide)
+    const maxRatio = Math.max(...ratio);
+    const evenH = () => Math.min(stage().h - AIR, (fillW() * innerWidth) / maxRatio);
+    // The copy is built at photo-mode size, so photos are crisp there (camera zoom 1).
+    // The page row is the same copy seen from further away: zoom 1/K.
+    const K = evenH() / rowH;
+    const focusZoom = () => evenH() / (rowH * K); // 1, unless the window was resized
+    const gapPageK = gapPage * K;
+    const gapFocus = clamp(innerWidth * 0.025, 16, 44);
 
     // The clicked photo may be mid-hover (bigger); its copy starts the same size, then settles
     const rect = start.rect;
@@ -88,29 +97,34 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     let grow = grown;
     // 0 = full screen, 1 = taller neighbours pass behind the mini row's strip
     let frame = 0;
+    // 0 = shaped like the page row, 1 = photo mode (even heights, faded neighbours, drift)
+    let even = 0;
 
     const left = new Array(3 * n);
     const width = new Array(3 * n);
     const height = new Array(3 * n);
+    let copyStart = 0; // where the middle copy begins
+    let loopW = 0; // the length of one copy
     const layout = () => {
       let x = 0;
+      const gap = lerp(gapPageK, gapFocus, even);
       for (let j = 0; j < 3 * n; j++) {
         const k = j % n;
         const g = j === gi ? grow : 1;
         left[j] = x;
-        width[j] = pw[k] * K * g;
-        height[j] = ph[k] * K * g;
+        height[j] = lerp(ph[k] * K, rowH * K, even) * g;
+        width[j] = height[j] * ratio[k];
         const s = items[j].style;
         s.transform = `translate3d(${x}px, 0, 0)`;
         s.width = `${width[j]}px`;
         s.height = `${height[j]}px`;
         x += width[j] + gap;
       }
+      copyStart = left[n] - gap / 2;
+      loopW = left[2 * n] - left[n];
     };
     layout();
-    const copyStart = left[n] - gap / 2; // where the middle copy begins
 
-    const fit = (j) => zoomFor(j % n) / K;
     const cx = (j) => left[j] + width[j] / 2;
     const cy = (j) => height[j] / 2;
     const nearest = (x) => {
@@ -133,12 +147,6 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       a = clamp(a, 0, 3 * n - 2);
       return { a, b: a + 1, f: clamp((x - cx(a)) / (cx(a + 1) - cx(a)), 0, 1) };
     };
-    // The zoom blends smoothly from one photo's size to the next as you pass between them
-    const zoomAt = (x) => {
-      const { a, b, f } = between(x);
-      return lerpZoom(fit(a), fit(b), smoothstep(0, 1, f));
-    };
-    const pitch = loopW / n; // average distance from one photo to the next
 
     // The camera: the point of the copy at the centre of the screen (x) and the zoom (s).
     // In photo mode it rides a spring towards aimX.
@@ -146,7 +154,6 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     let aimX = 0;
     let soft = 0; // aimX, eased, so even a long trip starts gently
     let vel = 0;
-    let dip = 0; // zooms out a little while travelling far, like a map
     let tween = null; // only the dive in and the flight out
     let phase = "opening";
     let drag = null;
@@ -217,10 +224,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           vel = 0;
         }
       }
-      const far = Math.abs(aimX - cam.x) / pitch;
-      const want = reduced ? 0 : clamp((far - 1.2) * 0.07, 0, 0.28);
-      dip += (want - dip) * (1 - Math.exp(-dt * 5));
-      cam.s = zoomAt(cam.x) * (1 - dip);
+      cam.s = focusZoom(); // one zoom for the whole row: travelling never scales anything
     };
 
     // Dive in: the clicked photo moves from its spot on the page to the middle while the
@@ -231,7 +235,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     row.box.style.visibility = "hidden";
     {
       const s0 = 1 / K;
-      const s1 = fit(gi);
+      const s1 = focusZoom();
       const from = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       let uiShown = false;
       tween = {
@@ -243,6 +247,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           // never show different layouts at the same time
           bg.style.opacity = smoothstep(0.04, 0.5, t);
           grow = lerp(grown, 1, smoothstep(0.5, 0.95, t));
+          even = smoothstep(0.5, 0.95, t);
           frame = smoothstep(0.55, 1, t);
           layout();
           const { cy: stageY, top } = stage();
@@ -311,7 +316,9 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         update(t) {
           const e = easeInOut(t);
           frame = 1 - smoothstep(0, 0.35, t);
+          even = 1 - smoothstep(0, 0.4, t);
           layout();
+          pageAt.x = target.left - left[j] / K; // (photo j's place in the copy moves as it reshapes)
           const { cy: stageY } = stage();
           cam.s = lerpZoom(from.s, 1 / K, e);
           const sx = lerp(sFrom.x, sTo.x, e);
@@ -442,6 +449,29 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       square.style.height = `${lerp(A.h, B.h, t) + 8}px`;
     };
 
+    // Faded neighbours and drifting pictures, measured from the middle of the screen.
+    // The middle photo: full strength, picture exactly in its frame (nothing cropped).
+    const dress = () => {
+      const half = innerWidth / 2;
+      for (let j = 0; j < 3 * n; j++) {
+        const d = (cx(j) - cam.x) * cam.s; // screen px from the middle
+        if (Math.abs(d) > innerWidth * 1.3) continue; // off screen
+        const dn = clamp(Math.abs(d) / half, 0, 1);
+        const item = items[j];
+        const op = 1 - FADE * even * smoothstep(0.08, 0.75, dn);
+        if (Math.abs((item._op ?? 1) - op) > 0.004) {
+          item.style.opacity = op;
+          item._op = op;
+        }
+        if (reduced) continue;
+        const sc = 1 + DRIFT * even * smoothstep(0.02, 0.6, dn);
+        // never more than the extra size, so the frame never shows an edge
+        const shift = -clamp(d / half, -1, 1) * ((sc - 1) / 2) * width[j];
+        const tf = `translate3d(${shift.toFixed(2)}px, 0, 0) scale(${sc.toFixed(4)})`;
+        for (const img of item.children) img.style.transform = tf;
+      }
+    };
+
     // On resize, re-frame the photo you're on
     const onResize = () => {
       measureThumbs();
@@ -486,6 +516,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       rebase();
       if (phase !== "closed") {
         apply();
+        dress();
         placeSquare();
       }
       const j = nearest(cam.x);
