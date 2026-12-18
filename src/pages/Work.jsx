@@ -28,45 +28,36 @@ function shapeFor(photo, i) {
 }
 
 /*
-  3D fly-in, like planes passing you: each photo starts right beside you, close to
-  the camera (huge, out towards the edge of the screen, banked a little), then flies
-  away into the distance, shrinking as it locks into its slot in the row.
+  Tunnel entrance. One vanishing point in the middle of the screen. Every photo starts
+  close to the camera on the straight line from that point through its own slot, so a
+  photo on the left comes from your left, one at the top from above: always consistent.
+  It then flies away from you along that line and shrinks into its place. The middle
+  lands first and the edges trail behind, like flying forward with the walls rushing past.
 */
-const PERSPECTIVE = 1000; // px: distance from the eye to the page
-const DIRECTIONS = [
-  [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0],
-];
-function flyIn(el, delay, seed) {
+const PERSPECTIVE = 1000; // px: distance from your eye to the page
+const DEPTH = 650; // px towards you where each photo starts (about 3x its size)
+const SPREAD_MS = 650; // delay between the centre photo and the outermost ones
+
+function flyIn(el, delay) {
   const r = el.getBoundingClientRect();
-  // which way the slot is from the middle of the screen (-1..1); it starts further out that way
-  const vx = clamp((r.left + r.width / 2 - innerWidth / 2) / (innerWidth / 2), -1.5, 1.5);
-  const vy = clamp((r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2), -1.5, 1.5);
-  // plus a scrambled side, so neighbours don't all arrive from the same spot
-  const [sx, sy] = DIRECTIONS[(seed * 5 + 3) % DIRECTIONS.length];
-  const x = (vx + sx) * 0.5 * innerWidth * 0.3;
-  const y = (vy + sy) * 0.5 * innerHeight * 0.3;
-  const z = 600 + ((seed * 37) % 5) * 45; // towards you: starts 2.5x to 5x its size
-  const bankY = -(sx || 1) * (10 + (seed % 3) * 5);
-  const bankX = sy * 8;
+  const vx = r.left + r.width / 2 - innerWidth / 2;
+  const vy = r.top + r.height / 2 - innerHeight / 2;
+  // With the perspective centred on the photo itself, this offset puts it exactly on the
+  // ray from the screen's centre, as if the whole page shared one camera.
+  const k = DEPTH / PERSPECTIVE;
   el.classList.remove("is-waiting");
   el.style.zIndex = 5;
   const anim = el.animate(
     [
-      {
-        transform: `perspective(${PERSPECTIVE}px) translate3d(${x}px, ${y}px, ${z}px) rotateX(${bankX}deg) rotateY(${bankY}deg)`,
-        opacity: 0,
-      },
-      { opacity: 1, offset: 0.12 },
-      {
-        transform: `perspective(${PERSPECTIVE}px) translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg)`,
-        opacity: 1,
-      },
+      { transform: `perspective(${PERSPECTIVE}px) translate3d(${vx * k}px, ${vy * k}px, ${DEPTH}px)`, opacity: 0 },
+      { opacity: 1, offset: 0.18 },
+      { transform: `perspective(${PERSPECTIVE}px) translate3d(0px, 0px, 0px)`, opacity: 1 },
     ],
-    { duration: 2000, delay, easing: "cubic-bezier(0.12, 0.7, 0.2, 1)", fill: "backwards" }
+    { duration: 1700, delay, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" }
   );
   anim.onfinish = () => {
     el.style.zIndex = "";
-    anim.cancel(); // drop the leftover perspective so hover and dragging stay flat and crisp
+    anim.cancel(); // back to completely flat, so hover and dragging stay crisp
   };
 }
 
@@ -111,33 +102,46 @@ function useRowMotion(rowsRef) {
 }
 
 /*
-  Arrival: every photo on the page (all rows) flies in together, each trailing a moment
-  behind the one before, like a swarm of puzzle pieces landing. It starts once the photos
-  have downloaded (or after 2.5s at most; any stragglers fly in the moment they arrive).
+  Arrival: the photos on screen fly in through the tunnel together, centre first, edges
+  trailing. Photos further down the page are simply in place by the time you scroll there.
+  Waits for the on-screen photos to download (2.5s at most; stragglers fly when they land).
 */
-const TRAIL_MS = 22; // gap between one piece and the next
 const MAX_WAIT_MS = 2500;
 
 function useArrival() {
   useEffect(() => {
-    const figures = [...document.querySelectorAll(".row__item")];
+    const all = [...document.querySelectorAll(".row__item")];
+    const visible = (fig) => {
+      const r = fig.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    };
+    const onScreen = all.filter(visible);
+    all.filter((fig) => !onScreen.includes(fig)).forEach((fig) => fig.classList.remove("is-waiting"));
+
     const ready = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : img.decode().catch(() => {}));
-    const loads = figures.map((fig) => ready(fig.querySelector("img")));
-    let cancelled = false;
+    const loads = onScreen.map((fig) => ready(fig.querySelector("img")));
+    const maxDist = Math.hypot(innerWidth / 2, innerHeight / 2);
+    const delayFor = (fig) => {
+      const r = fig.getBoundingClientRect();
+      const d = Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2);
+      return Math.min(1, d / maxDist) * SPREAD_MS;
+    };
+
+    let launched = false;
     const launch = () => {
-      if (cancelled) return;
-      cancelled = true;
-      figures.forEach((fig, k) => {
-        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, Number(fig.dataset.trail) * TRAIL_MS, Number(fig.dataset.trail)));
+      if (launched) return;
+      launched = true;
+      onScreen.forEach((fig, k) => {
         const img = fig.querySelector("img");
-        if (img.complete && img.naturalWidth) go();
-        else loads[k].then(() => (reducedMotion() ? go() : flyIn(fig, 0, Number(fig.dataset.trail))));
+        if (reducedMotion()) return fig.classList.remove("is-waiting");
+        if (img.complete && img.naturalWidth) flyIn(fig, delayFor(fig));
+        else loads[k].then(() => flyIn(fig, 0));
       });
     };
     Promise.all(loads).then(launch);
     const timer = setTimeout(launch, MAX_WAIT_MS);
     return () => {
-      cancelled = true;
+      launched = true;
       clearTimeout(timer);
     };
   }, []);
@@ -245,7 +249,6 @@ function Row({ place, index, register }) {
                 className="row__item is-waiting"
                 style={shapeFor(p, i)}
                 data-photo={p.id}
-                data-trail={index * place.photos.length + i}
                 aria-hidden={copy === 1 || undefined}
                 onPointerEnter={enter}
                 onPointerLeave={leave}
