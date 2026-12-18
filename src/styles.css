@@ -559,6 +559,9 @@ html.page-leaving #page { opacity: 0; }
 }
 
 .shot .caption { margin-top: 1rem; }
+/* parallax (FeaturedWork.jsx): a little larger than the frame, so it can drift inside it */
+.shot .media img { transform: scale(1.12); will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .shot .media img { transform: none; } }
 
 /* ---------- Footer ---------- */
 
