@@ -5,7 +5,7 @@ import { to } from "../router.js";
 const pages = [
   ["Home", to("/")],
   ["Work", to("/work")],
-  ["Services", to("/#services")],
+  ["Services", to("/services")],
   ["Contact", "#contact"],
 ];
 

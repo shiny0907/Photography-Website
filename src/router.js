@@ -2,19 +2,21 @@ import { useEffect, useState } from "react";
 import { getLenis } from "./hooks/useSmoothScroll.js";
 
 /*
-  A tiny two-page router (Home and Work) with real URLs:
-    /Photography-Website/       -> home
-    /Photography-Website/work   -> work
+  A tiny router (Home, Work and Services) with real URLs:
+    /Photography-Website/          -> home
+    /Photography-Website/work      -> work
+    /Photography-Website/services  -> services
   Every same-site link is caught in one place, so links stay plain <a href>.
-  GitHub Pages serves 404.html (a copy of index.html) for /work, so deep links work too.
+  GitHub Pages serves 404.html (a copy of index.html) for /work and /services, so deep links work too.
 */
 
 const BASE = import.meta.env.BASE_URL; // "/" locally, "/Photography-Website/" live
 
-/* Build a site URL: to("/work"), to("/#services"), to("/") */
+/* Build a site URL: to("/work"), to("/services"), to("/") */
 export const to = (path) => BASE + path.replace(/^\//, "");
 
-const routeOf = (pathname) => (pathname.replace(BASE, "/").replace(/\/+$/, "") === "/work" ? "work" : "home");
+const PAGES = { "/work": "work", "/services": "services" };
+const routeOf = (pathname) => PAGES[pathname.replace(BASE, "/").replace(/\/+$/, "")] || "home";
 
 export function useRoute() {
   const [route, setRoute] = useState(() => routeOf(location.pathname));

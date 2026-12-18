@@ -36,7 +36,7 @@ export default function Nav({ route }) {
   const links = [
     ["Home", to("/"), route === "home"],
     ["Work", to("/work"), route === "work"],
-    ["Services", to("/#services"), false],
+    ["Services", to("/services"), route === "services"],
   ];
 
   return (

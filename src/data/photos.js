@@ -100,4 +100,16 @@ export const photos = {
       alt: "Three folk dancers in pink, blue and gold gowns swirling with tambourines raised",
       title: "Folk Dance", place: "Manila, Philippines" },
   ],
+
+  // Services page: one photo per service, in the order of the services list (pages/Services.jsx).
+  services: [
+    { src: photo("prague-castle-river.jpg"), title: "Prague Castle", place: "Prague, Czechia",
+      alt: "Prague Castle above the red rooftops of Malá Strana, with a tour boat on the Vltava" },
+    { src: photo("berlin-cathedral.jpg"), title: "Berlin Cathedral", place: "Berlin, Germany",
+      alt: "Berlin Cathedral's green dome at the end of the Spree under a stormy sky" },
+    { src: photo("nyc-midtown.jpg"), title: "Midtown", place: "New York, USA",
+      alt: "Pedestrians crossing in front of a vintage car under a red tent in Midtown" },
+    { src: photo("kyoto-moss-garden.jpg"), title: "Moss Garden", place: "Kyoto, Japan",
+      alt: "Lichen-covered rocks and young maples on a mossy bank above a still garden pond" },
+  ],
 };

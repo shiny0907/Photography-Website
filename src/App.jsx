@@ -8,6 +8,7 @@ import Process from "./components/Process.jsx";
 import FeaturedWork from "./components/FeaturedWork.jsx";
 import Footer from "./components/Footer.jsx";
 import Work from "./pages/Work.jsx";
+import Services from "./pages/Services.jsx";
 
 function Home() {
   return (
@@ -31,7 +32,7 @@ export default function App() {
       <Nav route={route} />
       {/* #page is what fades between pages */}
       <div id="page" key={route}>
-        {route === "work" ? <Work /> : <Home />}
+        {route === "work" ? <Work /> : route === "services" ? <Services /> : <Home />}
         <Footer />
       </div>
     </>
