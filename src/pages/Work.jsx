@@ -102,55 +102,66 @@ function useRowMotion(rowsRef) {
 }
 
 /*
-  Arrival: the photos on screen fly in through the tunnel together, centre first, edges
-  trailing. Photos further down the page are simply in place by the time you scroll there.
-  Waits for the on-screen photos to download (2.5s at most; stragglers fly when they land).
+  Each row runs the tunnel entrance the first time it is actually on screen: on arrival,
+  after a reload part-way down the page, or when you scroll down to it. The photos of that
+  row that are in view fly in (centre first, edges trailing); any outside the screen just
+  appear. Photos are preloaded, so it waits at most a moment for them.
 */
-const MAX_WAIT_MS = 2500;
+const MAX_WAIT_MS = 1500;
 
-function useArrival() {
+function enterRow(figures) {
+  const inView = (fig) => {
+    const r = fig.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  };
+  const maxDist = Math.hypot(innerWidth / 2, innerHeight / 2);
+  const delayFor = (fig) => {
+    const r = fig.getBoundingClientRect();
+    const d = Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2);
+    return Math.min(1, d / maxDist) * SPREAD_MS;
+  };
+  figures.forEach((fig) => {
+    if (reducedMotion() || !inView(fig)) fig.classList.remove("is-waiting");
+    else flyIn(fig, delayFor(fig));
+  });
+}
+
+function useRowEntrance(box, track) {
   useEffect(() => {
-    const all = [...document.querySelectorAll(".row__item")];
-    const visible = (fig) => {
-      const r = fig.getBoundingClientRect();
-      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
-    };
-    const onScreen = all.filter(visible);
-    all.filter((fig) => !onScreen.includes(fig)).forEach((fig) => fig.classList.remove("is-waiting"));
-
+    const figures = [...track.current.children];
     const ready = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : img.decode().catch(() => {}));
-    const loads = onScreen.map((fig) => ready(fig.querySelector("img")));
-    const maxDist = Math.hypot(innerWidth / 2, innerHeight / 2);
-    const delayFor = (fig) => {
-      const r = fig.getBoundingClientRect();
-      const d = Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2);
-      return Math.min(1, d / maxDist) * SPREAD_MS;
+    let done = false;
+    let timer;
+    const go = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      enterRow(figures);
     };
-
-    let launched = false;
-    const launch = () => {
-      if (launched) return;
-      launched = true;
-      onScreen.forEach((fig, k) => {
-        const img = fig.querySelector("img");
-        if (reducedMotion()) return fig.classList.remove("is-waiting");
-        if (img.complete && img.naturalWidth) flyIn(fig, delayFor(fig));
-        else loads[k].then(() => flyIn(fig, 0));
-      });
-    };
-    Promise.all(loads).then(launch);
-    const timer = setTimeout(launch, MAX_WAIT_MS);
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        // wait for the photos in this row (normally already downloaded), but never long
+        Promise.all(figures.map((f) => ready(f.querySelector("img")))).then(() => requestAnimationFrame(go));
+        timer = setTimeout(go, MAX_WAIT_MS);
+      },
+      { threshold: 0.2 }
+    );
+    io.observe(box.current);
     return () => {
-      launched = true;
+      done = true;
+      io.disconnect();
       clearTimeout(timer);
     };
-  }, []);
+  }, [box, track]);
 }
 
 function Row({ place, index, register }) {
   const box = useRef(null);
   const track = useRef(null);
   const state = useRef(null);
+  useRowEntrance(box, track);
 
   useEffect(() => {
     const r = { box: box.current, track: track.current, x: 0, drag: 0, hover: 0, loop: 0, count: place.photos.length };
@@ -272,7 +283,6 @@ function Row({ place, index, register }) {
 export default function Work() {
   const rows = useRef([]);
   useRowMotion(rows);
-  useArrival();
 
   const register = useCallback((i, r) => {
     rows.current[i] = r;
