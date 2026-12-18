@@ -102,66 +102,75 @@ function useRowMotion(rowsRef) {
 }
 
 /*
-  Each row runs the tunnel entrance the first time it is actually on screen: on arrival,
-  after a reload part-way down the page, or when you scroll down to it. The photos of that
-  row that are in view fly in (centre first, edges trailing); any outside the screen just
-  appear. Photos are preloaded, so it waits at most a moment for them.
+  Arrival, once per visit: the photos you can see fly in through the tunnel together
+  (centre first, edges trailing). Everything else on the page is already in place, so
+  scrolling never waits for anything.
+  After a reload or Back, the browser puts you back where you were a moment after the
+  page appears, so it waits for that first; otherwise it starts straight away.
 */
-const MAX_WAIT_MS = 1500;
+const MAX_WAIT_MS = 1500; // longest it waits for the visible photos to download
+const RESTORE_WAIT_MS = 500; // longest it waits for the browser to restore the scroll
 
-function enterRow(figures) {
+function enterVisible() {
+  // each photo enters once, even if this runs twice (React dev mode re-runs effects)
+  const figures = [...document.querySelectorAll(".row__item:not([data-entered])")];
+  figures.forEach((f) => f.setAttribute("data-entered", ""));
   const inView = (fig) => {
     const r = fig.getBoundingClientRect();
     return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
   };
+  const visible = reducedMotion() ? [] : figures.filter(inView);
+  figures.filter((f) => !visible.includes(f)).forEach((f) => f.classList.remove("is-waiting"));
+
   const maxDist = Math.hypot(innerWidth / 2, innerHeight / 2);
   const delayFor = (fig) => {
     const r = fig.getBoundingClientRect();
     const d = Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2);
     return Math.min(1, d / maxDist) * SPREAD_MS;
   };
-  figures.forEach((fig) => {
-    if (reducedMotion() || !inView(fig)) fig.classList.remove("is-waiting");
-    else flyIn(fig, delayFor(fig));
-  });
+  const ready = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : img.decode().catch(() => {}));
+  let started = false;
+  const fly = () => {
+    if (started) return;
+    started = true;
+    visible.forEach((fig) => flyIn(fig, delayFor(fig)));
+  };
+  Promise.all(visible.map((f) => ready(f.querySelector("img")))).then(fly);
+  setTimeout(fly, MAX_WAIT_MS);
 }
 
-function useRowEntrance(box, track) {
+function useArrival() {
   useEffect(() => {
-    const figures = [...track.current.children];
-    const ready = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : img.decode().catch(() => {}));
     let done = false;
-    let timer;
     const go = () => {
       if (done) return;
       done = true;
+      removeEventListener("scroll", onScroll);
       clearTimeout(timer);
-      enterRow(figures);
+      requestAnimationFrame(() => requestAnimationFrame(enterVisible));
     };
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        io.disconnect();
-        // wait for the photos in this row (normally already downloaded), but never long
-        Promise.all(figures.map((f) => ready(f.querySelector("img")))).then(() => requestAnimationFrame(go));
-        timer = setTimeout(go, MAX_WAIT_MS);
-      },
-      { threshold: 0.2 }
-    );
-    io.observe(box.current);
+    const onScroll = () => go(); // the browser restoring your place on the page
+    const nav = performance.getEntriesByType("navigation")[0];
+    const restoring = nav && (nav.type === "reload" || nav.type === "back_forward") && location.pathname.endsWith("/work");
+    let timer;
+    if (restoring && history.scrollRestoration !== "manual") {
+      addEventListener("scroll", onScroll, { once: true });
+      timer = setTimeout(go, RESTORE_WAIT_MS);
+    } else {
+      go();
+    }
     return () => {
       done = true;
-      io.disconnect();
+      removeEventListener("scroll", onScroll);
       clearTimeout(timer);
     };
-  }, [box, track]);
+  }, []);
 }
 
 function Row({ place, index, register }) {
   const box = useRef(null);
   const track = useRef(null);
   const state = useRef(null);
-  useRowEntrance(box, track);
 
   useEffect(() => {
     const r = { box: box.current, track: track.current, x: 0, drag: 0, hover: 0, loop: 0, count: place.photos.length };
@@ -283,6 +292,7 @@ function Row({ place, index, register }) {
 export default function Work() {
   const rows = useRef([]);
   useRowMotion(rows);
+  useArrival();
 
   const register = useCallback((i, r) => {
     rows.current[i] = r;
