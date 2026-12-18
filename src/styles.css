@@ -1030,7 +1030,9 @@ html.page-leaving #page { opacity: 0; }
   flex: none;
   align-self: stretch;
   height: 2.8em; /* the selected name and three small ones below */
-  overflow: hidden;
+  /* hides the name that turned up past the top; the line sits a little above the band so
+     round letters (O, C, S), which rise past the capitals, are never shaved */
+  clip-path: inset(-0.2em -50% 0 -0.5em);
   font-size: clamp(2.1rem, 4.4vw, 5rem);
 }
 .wheel__item {
