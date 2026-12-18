@@ -16,7 +16,7 @@ import { RiseText } from "../components/Rise.jsx";
 const TALL = [0.92, 0.8, 1, 0.86];
 const WIDE = [0.6, 0.7, 0.54, 0.66, 0.58];
 
-const HOVER_GROW = 0.12; // a hovered photo grows 12% (width and height)
+const HOVER_GROW = 0.18; // a hovered photo grows 18% (width and height)
 const TRAVEL = 0.3; // how far scrolling slides a row: 30% of the screen width, gently
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -87,6 +87,39 @@ function useRowMotion(rowsRef) {
   }, [rowsRef]);
 }
 
+/*
+  Arrival: every photo on the page (all rows) flies in together, each trailing a moment
+  behind the one before, like a swarm of puzzle pieces landing. It starts once the photos
+  have downloaded (or after 2.5s at most; any stragglers fly in the moment they arrive).
+*/
+const TRAIL_MS = 22; // gap between one piece and the next
+const MAX_WAIT_MS = 2500;
+
+function useArrival() {
+  useEffect(() => {
+    const figures = [...document.querySelectorAll(".row__item")];
+    const ready = (img) => (img.complete && img.naturalWidth ? Promise.resolve() : img.decode().catch(() => {}));
+    const loads = figures.map((fig) => ready(fig.querySelector("img")));
+    let cancelled = false;
+    const launch = () => {
+      if (cancelled) return;
+      cancelled = true;
+      figures.forEach((fig, k) => {
+        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, k * TRAIL_MS, k));
+        const img = fig.querySelector("img");
+        if (img.complete && img.naturalWidth) go();
+        else loads[k].then(() => (reducedMotion() ? go() : flyIn(fig, 0, k)));
+      });
+    };
+    Promise.all(loads).then(launch);
+    const timer = setTimeout(launch, MAX_WAIT_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, []);
+}
+
 function Row({ place, index, register }) {
   const box = useRef(null);
   const track = useRef(null);
@@ -146,25 +179,7 @@ function Row({ place, index, register }) {
     const noDrag = (e) => e.preventDefault();
     el.addEventListener("dragstart", noDrag);
 
-    // Fly the photos in the first time this row comes on screen, each once it has loaded
-    const figures = [...track.current.children];
-    let started = false;
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting || started) return;
-      started = true;
-      io.disconnect();
-      const onScreen = entry.boundingClientRect.top < innerHeight;
-      figures.forEach((fig, i) => {
-        const img = fig.querySelector("img");
-        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, (onScreen ? index * 160 : 0) + i * 70, index * 15 + i));
-        if (img.complete && img.naturalWidth) go();
-        else img.decode().then(go, go);
-      });
-    });
-    io.observe(el);
-
     return () => {
-      io.disconnect();
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
@@ -204,7 +219,7 @@ function Row({ place, index, register }) {
               onPointerEnter={enter}
               onPointerLeave={leave}
             >
-              <img src={p.thumb} alt={`${place.name}, photo ${i + 1}`} loading={index < 2 ? "eager" : "lazy"} decoding="async" draggable="false" />
+              <img src={p.thumb} alt={`${place.name}, photo ${i + 1}`} loading="eager" decoding="async" draggable="false" />
             </figure>
           ))}
         </div>
@@ -216,6 +231,7 @@ function Row({ place, index, register }) {
 export default function Work() {
   const rows = useRef([]);
   useRowMotion(rows);
+  useArrival();
 
   const register = useCallback((i, r) => {
     rows.current[i] = r;
