@@ -16,7 +16,7 @@ import { RiseText } from "../components/Rise.jsx";
 const TALL = [0.92, 0.8, 1, 0.86];
 const WIDE = [0.6, 0.7, 0.54, 0.66, 0.58];
 
-const HOVER_GROW = 0.18; // a hovered photo grows 18% (width and height)
+const HOVER_GROW = 0.25; // a hovered photo grows 25% (width and height)
 const TRAVEL = 0.3; // how far scrolling slides a row: 30% of the screen width, gently
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

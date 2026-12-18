@@ -773,7 +773,7 @@ html.viewer-open { overflow: hidden; }
   align-items: flex-start;
   gap: clamp(0.75rem, 1.2vw, 1.25rem);
   width: max-content;
-  height: calc(var(--row-h) * 1.2); /* room for a hovered photo to grow */
+  height: calc(var(--row-h) * 1.27); /* room for a hovered photo to grow */
   padding-inline: var(--pad);
   will-change: transform;
 }
@@ -799,7 +799,7 @@ html.viewer-open { overflow: hidden; }
 
 @media (hover: hover) and (pointer: fine) {
   /* the whole photo grows (same shape, nothing cropped) and pushes the others out */
-  .row:not(.is-dragging) .row__item:hover { --size: calc(var(--row-h) * var(--f) * 1.18); }
+  .row:not(.is-dragging) .row__item:hover { --size: calc(var(--row-h) * var(--f) * 1.25); }
 }
 
 /* ---------- Photo viewer ---------- */
