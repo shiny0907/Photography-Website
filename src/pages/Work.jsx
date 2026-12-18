@@ -1,48 +1,52 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { places } from "../data/work.js";
-import { Dim, SectionHead } from "../components/Bits.jsx";
 import { RiseText } from "../components/Rise.jsx";
-import Viewer from "../components/Viewer.jsx";
 
 /*
   Full portfolio: one row per place, portrait and landscape shots scattered at
   different heights.
   - Scrolling slides the rows sideways in alternating directions (row 1 left, row 2 right...)
   - Rows can also be dragged (or swiped) to reach any photo
-  - Hovering a photo widens it and eases its neighbours apart
-  - Arriving on the page, the photos fly in from in front of you to their places
-  - Clicking a photo zooms the camera into it (see Viewer.jsx)
+  - Hovering a photo grows the whole photo (box and all) and pushes its neighbours apart
+  - Arriving on the page, the photos fly in from every side like puzzle pieces filling in
 */
 
-// Per-photo size (fraction of the row height) and drop from the row's top edge.
-// Cycling patterns of different lengths keep the scatter from looking repetitive.
+// Per-photo height as a fraction of the row height. All photos share one straight top
+// edge; only the bottoms vary. Patterns of different lengths keep it from repeating.
 const TALL = [0.92, 0.8, 1, 0.86];
 const WIDE = [0.6, 0.7, 0.54, 0.66, 0.58];
-const DROP = [0, 0.1, 0.04, 0.16, 0.02, 0.12, 0.07];
 
-const HOVER_GROW = 0.14; // a hovered photo gets 14% wider
+const HOVER_GROW = 0.12; // a hovered photo grows 12% (width and height)
+const TRAVEL = 0.3; // how far scrolling slides a row: 30% of the screen width, gently
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function shapeFor(photo, i) {
   const f = photo.ratio < 1 ? TALL[i % TALL.length] : WIDE[i % WIDE.length];
-  return { "--f": f, "--m": DROP[i % DROP.length], "--ar": photo.ratio };
+  return { "--f": f, "--ar": photo.ratio };
 }
 
-/* Fly in from "the camera": start big and pushed out from the centre of the screen */
-function flyIn(el, delay) {
-  const r = el.getBoundingClientRect();
-  const dx = (r.left + r.width / 2 - innerWidth / 2) * 0.9;
-  const dy = (r.top + r.height / 2 - innerHeight / 2) * 0.9 + innerHeight * 0.08;
+/*
+  Puzzle-piece entrance: each photo flies in from off screen, from one of eight directions
+  (sides and corners), slightly turned, and settles into its slot.
+*/
+const DIRECTIONS = [
+  [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0],
+];
+function flyIn(el, delay, seed) {
+  const [sx, sy] = DIRECTIONS[(seed * 5 + 3) % DIRECTIONS.length]; // scrambled, but stable per photo
+  const dx = sx * innerWidth * (0.55 + ((seed * 7) % 5) * 0.08);
+  const dy = sy * innerHeight * (0.6 + ((seed * 3) % 4) * 0.1);
+  const turn = (((seed * 11) % 9) - 4) * 3; // -12deg .. 12deg
   el.classList.remove("is-waiting");
   el.animate(
     [
-      { transform: `translate(${dx}px, ${dy}px) scale(2.6)`, opacity: 0 },
-      { opacity: 1, offset: 0.3 },
+      { transform: `translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(1.15)`, opacity: 0 },
+      { opacity: 1, offset: 0.25 },
       { transform: "none", opacity: 1 },
     ],
-    { duration: 1600, delay, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" }
+    { duration: 1400, delay, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" }
   );
 }
 
@@ -63,14 +67,16 @@ function useRowMotion(rowsRef) {
         const start = Math.max(0, top - vh);
         const end = top + rect.height;
         const p = reduced ? 0 : clamp((scrollY - start) / (end - start), 0, 1);
-        const base = i % 2 === 0 ? -p * r.max : -(1 - p) * r.max;
+        // Scrolling only nudges the rows; dragging reaches the rest
+        const travel = Math.min(r.max, innerWidth * TRAVEL);
+        const base = i % 2 === 0 ? -p * travel : -(1 - p) * travel;
         r.drag = clamp(r.drag, -r.max - base, -base); // never drag past either end
         const target = base + r.drag + r.hover;
         if (!r.ready) {
           r.x = target;
           r.ready = true;
         }
-        r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : 0.11);
+        r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : 0.07);
         if (Math.abs(target - r.x) < 0.05) r.x = target;
         r.track.style.transform = `translate3d(${r.x.toFixed(2)}px, 0, 0)`;
       });
@@ -81,7 +87,7 @@ function useRowMotion(rowsRef) {
   }, [rowsRef]);
 }
 
-function Row({ place, index, register, onOpen }) {
+function Row({ place, index, register }) {
   const box = useRef(null);
   const track = useRef(null);
   const state = useRef(null);
@@ -150,7 +156,7 @@ function Row({ place, index, register, onOpen }) {
       const onScreen = entry.boundingClientRect.top < innerHeight;
       figures.forEach((fig, i) => {
         const img = fig.querySelector("img");
-        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, (onScreen ? index * 140 : 0) + i * 55));
+        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, (onScreen ? index * 160 : 0) + i * 70, index * 15 + i));
         if (img.complete && img.naturalWidth) go();
         else img.decode().then(go, go);
       });
@@ -177,13 +183,6 @@ function Row({ place, index, register, onOpen }) {
   const leave = () => {
     if (state.current) state.current.hover = 0;
   };
-  const click = (i) => (e) => {
-    if (state.current?.moved) {
-      state.current.moved = false;
-      return; // that was a drag, not a click
-    }
-    onOpen(index, i, e.currentTarget);
-  };
 
   return (
     <section className="place" aria-label={place.name}>
@@ -197,19 +196,16 @@ function Row({ place, index, register, onOpen }) {
       <div className="row" ref={box}>
         <div className="row__track" ref={track}>
           {place.photos.map((p, i) => (
-            <button
-              type="button"
+            <figure
               key={p.id}
               className="row__item is-waiting"
               style={shapeFor(p, i)}
               data-photo={p.id}
-              aria-label={`Open ${place.name} photo ${i + 1} of ${place.photos.length}`}
               onPointerEnter={enter}
               onPointerLeave={leave}
-              onClick={click(i)}
             >
-              <img src={p.thumb} alt="" loading={index < 2 ? "eager" : "lazy"} decoding="async" draggable="false" />
-            </button>
+              <img src={p.thumb} alt={`${place.name}, photo ${i + 1}`} loading={index < 2 ? "eager" : "lazy"} decoding="async" draggable="false" />
+            </figure>
           ))}
         </div>
       </div>
@@ -219,41 +215,21 @@ function Row({ place, index, register, onOpen }) {
 
 export default function Work() {
   const rows = useRef([]);
-  const [open, setOpen] = useState(null); // { place, photo }
   useRowMotion(rows);
 
   const register = useCallback((i, r) => {
     rows.current[i] = r;
   }, []);
 
-  const onOpen = useCallback((place, photo) => setOpen({ place, photo }), []);
-  const total = places.reduce((n, p) => n + p.photos.length, 0);
 
   return (
     <main id="top" className="work-page">
-      <header className="work-page__head wrap">
-        <SectionHead label="Full Portfolio">
-          <Dim>Five</Dim> places, <Dim>{total}</Dim> frames
-        </SectionHead>
-        <RiseText className="work-page__hint" delay={0.27}>
-          Scroll and the rows drift past. Drag any row to look closer, or click a photo to step inside it.
-        </RiseText>
-      </header>
-
       <div className="places-list">
         {places.map((place, i) => (
-          <Row key={place.slug} place={place} index={i} register={register} onOpen={onOpen} />
+          <Row key={place.slug} place={place} index={i} register={register} />
         ))}
       </div>
 
-      {open && (
-        <Viewer
-          place={places[open.place]}
-          index={open.photo}
-          onStep={(photo) => setOpen((o) => ({ ...o, photo }))}
-          onClose={() => setOpen(null)}
-        />
-      )}
     </main>
   );
 }

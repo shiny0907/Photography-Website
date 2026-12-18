@@ -184,7 +184,7 @@ img { display: block; max-width: 100%; }
 html.viewer-open .nav { transform: translateY(-100%); }
 
 /* Page swap: the old page fades out, the new one fades in */
-#page { transition: opacity 0.45s ease; }
+#page { transition: opacity 0.45s ease; overflow-x: clip; }
 html.page-leaving #page { opacity: 0; }
 html.viewer-open { overflow: hidden; }
 
@@ -722,22 +722,8 @@ html.viewer-open { overflow: hidden; }
 
 /* ---------- Work page ---------- */
 
-.work-page__head {
-  padding-top: clamp(2rem, 6vh, 5rem);
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 2rem;
-}
-.work-page__hint {
-  max-width: 40ch;
-  color: var(--dim);
-  line-height: 1.6;
-  text-align: right;
-}
-
 .places-list {
-  margin-top: var(--space-sm);
+  padding-top: clamp(2rem, 7vh, 5rem);
   padding-bottom: var(--space-sm);
   display: flex;
   flex-direction: column;
@@ -773,7 +759,8 @@ html.viewer-open { overflow: hidden; }
 /* One sideways-moving row per place */
 .row {
   --row-h: clamp(220px, 40vh, 440px);
-  overflow: hidden;
+  overflow-x: clip; /* clip sideways only, so pieces can fly in from above and below */
+  overflow-y: visible;
   touch-action: pan-y; /* vertical swipes scroll the page, sideways ones drag the row */
   cursor: grab;
   user-select: none;
@@ -786,7 +773,7 @@ html.viewer-open { overflow: hidden; }
   align-items: flex-start;
   gap: clamp(0.75rem, 1.2vw, 1.25rem);
   width: max-content;
-  height: calc(var(--row-h) * 1.18);
+  height: calc(var(--row-h) * 1.14); /* room for a hovered photo to grow */
   padding-inline: var(--pad);
   will-change: transform;
 }
@@ -794,15 +781,12 @@ html.viewer-open { overflow: hidden; }
 .row__item {
   flex: none;
   position: relative;
-  height: calc(var(--row-h) * var(--f));
-  width: calc(var(--row-h) * var(--f) * var(--ar));
-  margin-top: calc(var(--row-h) * var(--m));
-  padding: 0;
-  border: 0;
-  background: none;
+  --size: calc(var(--row-h) * var(--f));
+  height: var(--size);
+  width: calc(var(--size) * var(--ar));
+  margin: 0;
   overflow: hidden;
-  cursor: inherit;
-  transition: width 0.7s var(--ease-reveal);
+  transition: width 0.7s var(--ease-reveal), height 0.7s var(--ease-reveal);
 }
 .row__item img {
   display: block;
@@ -812,14 +796,10 @@ html.viewer-open { overflow: hidden; }
   pointer-events: none;
 }
 .row__item.is-waiting { opacity: 0; }
-.row__item:focus { outline: none; }
-.row__item:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 @media (hover: hover) and (pointer: fine) {
-  .row:not(.is-dragging) .row__item:hover {
-    width: calc(var(--row-h) * var(--f) * var(--ar) * 1.14);
-    cursor: zoom-in;
-  }
+  /* the whole photo grows (same shape, nothing cropped) and pushes the others out */
+  .row:not(.is-dragging) .row__item:hover { --size: calc(var(--row-h) * var(--f) * 1.12); }
 }
 
 /* ---------- Photo viewer ---------- */
@@ -912,8 +892,6 @@ html.viewer-open { overflow: hidden; }
 .viewer__steps { display: flex; gap: 0.75rem; }
 
 @media (max-width: 900px) {
-  .work-page__head { flex-direction: column; align-items: flex-start; }
-  .work-page__hint { text-align: left; }
   .place__head { flex-wrap: wrap; }
   .row { --row-h: clamp(180px, 34vh, 300px); }
   .viewer__hint { display: none; }
