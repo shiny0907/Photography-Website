@@ -1,10 +1,11 @@
 import { Star, StarShape } from "./Bits.jsx";
 import { Pop, RiseText } from "./Rise.jsx";
+import { to } from "../router.js";
 
 const pages = [
-  ["Home", "#top"],
-  ["Work", "#work"],
-  ["Services", "#services"],
+  ["Home", to("/")],
+  ["Work", to("/work")],
+  ["Services", to("/#services")],
   ["Contact", "#contact"],
 ];
 

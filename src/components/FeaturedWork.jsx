@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
+import { to } from "../router.js";
 
 const places = ["Prague", "Berlin", "New York", "Japan", "Philippines"];
 
@@ -40,7 +41,7 @@ export default function FeaturedWork() {
   }, []);
 
   return (
-    <section className="work wrap" id="work">
+    <section className="work wrap" id="featured">
       <div className="work__intro">
         <SectionHead label="Featured Work">
           <Dim>Five</Dim> places, <Dim>one</Dim> way <Dim>of</Dim> seeing
@@ -51,7 +52,7 @@ export default function FeaturedWork() {
           ))}
         </RiseText>
         <Pop>
-          <a href="#work" className="btn">View Full Portfolio</a>
+          <a href={to("/work")} className="btn">View Full Portfolio</a>
         </Pop>
       </div>
 
