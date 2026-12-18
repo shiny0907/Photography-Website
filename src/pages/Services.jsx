@@ -84,6 +84,8 @@ function ServiceWheel() {
     const tick = () => {
       frame = requestAnimationFrame(tick);
       const r = section.current.getBoundingClientRect();
+      // the nav keeps out of the way while the stage is pinned
+      document.documentElement.classList.toggle("wheel-pinned", r.top <= 1 && r.bottom >= innerHeight - 1);
       if (r.bottom < -200 || r.top > innerHeight + 200) return;
       // where the scroll is: 0 on the first service, N - 1 on the last, resting a while on each
       const run = Math.max(1, r.height - innerHeight);
@@ -97,10 +99,8 @@ function ServiceWheel() {
       const css = getComputedStyle(names.current);
       const fs = parseFloat(css.fontSize);
       const SMALL = parseFloat(css.getPropertyValue("--small")) || 0.4; // size of the names that aren't selected
-      // a little above the middle of the column, clear of the nav when it slides back in;
-      // stacked on phones, the wheel sits in its own short band with the selected name near the top
-      const stacked = matchMedia("(max-width: 900px)").matches;
-      const anchor = stacked ? fs * (0.8 + SMALL) : names.current.clientHeight * 0.42;
+      // the wheel has its own band (styles.css sizes it); the selected name sits one small name down
+      const anchor = fs * (0.8 + SMALL);
       const near = fs * (0.75 + SMALL / 2); // centre of the selected name to its neighbours
       const step = fs * SMALL * 1.55; // between the small names
       items.current.forEach((node, k) => {
@@ -124,7 +124,10 @@ function ServiceWheel() {
       }
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.documentElement.classList.remove("wheel-pinned");
+    };
   }, [N]);
 
   // Turn the wheel to a service: scroll to the spot where it rests
@@ -141,28 +144,34 @@ function ServiceWheel() {
   return (
     <section ref={section} className="wheel" style={{ "--n": N }} aria-label="Services">
       <div className="wheel__stage wrap">
-        <ul ref={names} className="wheel__names">
-          {services.map((svc, idx) => (
-            <li key={svc.name} ref={(el) => (items.current[idx] = el)} className="wheel__item">
-              <button
-                type="button"
-                className={`wheel__name ${idx === active ? "is-active" : ""}`}
-                aria-current={idx === active ? "true" : undefined}
-                onClick={() => turnTo(idx)}
-              >
-                {svc.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-
-        <div key={active} className="wheel__copy">
-          <RiseText className="body-copy">{s.text}</RiseText>
-          <RiseText as="ul" className="wheel__included" delay={0.09}>
-            {s.included.map((item) => (
-              <li key={item}>{item}</li>
+        <div className="wheel__side">
+          <ul ref={names} className="wheel__names">
+            {services.map((svc, idx) => (
+              <li key={svc.name} ref={(el) => (items.current[idx] = el)} className="wheel__item">
+                <button
+                  type="button"
+                  className={`wheel__name ${idx === active ? "is-active" : ""}`}
+                  aria-current={idx === active ? "true" : undefined}
+                  onClick={() => turnTo(idx)}
+                >
+                  {svc.name}
+                </button>
+              </li>
             ))}
-          </RiseText>
+          </ul>
+
+          <div key={active} className="wheel__copy">
+            <RiseText className="body-copy">{s.text}</RiseText>
+            <RiseText as="ul" className="wheel__included" delay={0.09}>
+              {s.included.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </RiseText>
+          </div>
+
+          <Pop className="wheel__cta">
+            <a href="#contact" className="btn">Get in Touch for a Quote</a>
+          </Pop>
         </div>
 
         <div className="media wheel__photo">
@@ -180,9 +189,6 @@ function ServiceWheel() {
           </div>
         </div>
 
-        <Pop className="wheel__cta">
-          <a href="#contact" className="btn">Get in Touch for a Quote</a>
-        </Pop>
       </div>
     </section>
   );

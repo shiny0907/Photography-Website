@@ -18,7 +18,9 @@
   --font-heading: "Bricolage Grotesque", "Inter", sans-serif;
   --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
 
-  --pad: clamp(1.25rem, 3.5vw, 3.5rem);       /* page side padding */
+  --gutter: clamp(1.25rem, 3.5vw, 3.5rem);    /* edge spacing */
+  --max: 1760px;                              /* widest the page content gets (ultrawide screens centre it) */
+  --pad: max(var(--gutter), calc((100vw - var(--max)) / 2)); /* page side padding */
   --space: clamp(7rem, 14vw, 14rem);          /* between sections */
   --space-sm: clamp(3.5rem, 7vw, 7rem);       /* inside sections */
   --nav-h: 6rem;
@@ -183,7 +185,8 @@ img { display: block; max-width: 100%; }
 }
 
 .nav.is-hidden,
-html.focus-open .nav { transform: translateY(-100%); }
+html.focus-open .nav,
+html.wheel-pinned .nav { transform: translateY(-100%); }
 
 /* Page swap: the old page fades out, the new one fades in */
 #page { transition: opacity 0.45s ease; overflow-x: clip; }
@@ -234,7 +237,7 @@ html.page-leaving #page { opacity: 0; }
   min-height: 520px;
   display: flex;
   flex-direction: column;
-  padding-bottom: var(--pad);
+  padding-bottom: var(--gutter);
 }
 
 .hero__name {
@@ -566,7 +569,7 @@ html.page-leaving #page { opacity: 0; }
 /* ---------- Footer ---------- */
 
 .footer {
-  margin-bottom: var(--pad);
+  margin-bottom: var(--gutter);
   padding: clamp(2.5rem, 5vw, 4.5rem) clamp(2.5rem, 5vw, 4.5rem) 0;
   overflow: hidden;
 }
@@ -778,7 +781,7 @@ html.page-leaving #page { opacity: 0; }
   gap: clamp(0.75rem, 1.2vw, 1.25rem);
   width: max-content;
   height: calc(var(--row-h) * 1.27); /* room for a hovered photo to grow */
-  padding-inline: var(--pad);
+  padding-inline: var(--gutter);
   will-change: transform;
 }
 
@@ -876,8 +879,8 @@ html.page-leaving #page { opacity: 0; }
 .focus__top {
   position: absolute;
   top: 0;
-  left: var(--pad);
-  right: var(--pad);
+  left: var(--gutter);
+  right: var(--gutter);
   height: clamp(64px, 10vh, 100px);
   display: flex;
   align-items: center;
@@ -1000,17 +1003,23 @@ html.page-leaving #page { opacity: 0; }
   top: 0;
   height: 100vh;
   height: 100svh;
-  padding-top: calc(var(--nav-h) + 1rem);
-  padding-bottom: clamp(1.5rem, 5vh, 3.5rem);
+  /* the nav stays away while the wheel is pinned (Services.jsx), so the gaps match top and bottom */
+  padding-block: clamp(1.5rem, 5vh, 3.5rem);
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "names copy"
-    "names ."
-    "names photo";
+  /* two blocks: the wheel, its words and the button on the left; one tall photo on the right */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "side photo";
   column-gap: clamp(2rem, 5vw, 6rem);
-  row-gap: 2rem;
+}
+.wheel__side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: clamp(1.5rem, 4.5vh, 3rem);
+  min-height: 0;
 }
 
 /* Every name sits on the same line; Services.jsx moves, shrinks and fades each one */
@@ -1018,7 +1027,10 @@ html.page-leaving #page { opacity: 0; }
   grid-area: names;
   --small: 0.4; /* the names that aren't selected, as a share of the selected size */
   position: relative;
-  font-size: clamp(2.1rem, 5vw, 5.5rem);
+  flex: none;
+  align-self: stretch;
+  height: 3.75em; /* one small name above the selected one, three below */
+  font-size: clamp(2.1rem, 4.4vw, 5rem);
 }
 .wheel__item {
   position: absolute;
@@ -1046,14 +1058,9 @@ html.page-leaving #page { opacity: 0; }
 }
 .wheel__name.is-active { cursor: default; }
 
-/* the button sits at the bottom left, under the wheel */
-.wheel__cta {
-  grid-area: 3 / 1;
-  align-self: end;
-  position: relative;
-  z-index: 1;
-}
 .wheel__copy { grid-area: copy; display: flex; flex-direction: column; gap: 1.25rem; }
+/* names flush with the photo's top; the words and button together at its bottom */
+.wheel__side .wheel__copy { margin-top: auto; }
 .wheel__included {
   display: flex;
   flex-wrap: wrap;
@@ -1061,7 +1068,7 @@ html.page-leaving #page { opacity: 0; }
   font-size: 0.95rem;
   color: var(--dim);
 }
-.wheel__photo { grid-area: photo; aspect-ratio: 2 / 1; }
+.wheel__photo { grid-area: photo; height: 100%; }
 /* The photo wipes up over the last one. An animation (not a transition) so it replays
    every time a photo comes back, even one that was just showing underneath. */
 .wheel__photo .pano-slides img.is-current {
@@ -1133,9 +1140,10 @@ html.page-leaving #page { opacity: 0; }
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas: "names" "copy" "photo" "cta";
     row-gap: 1.5rem;
-    padding-top: calc(var(--nav-h) + 0.5rem); /* clear of the nav when it slides back in */
   }
+  .wheel__side { display: contents; }
   .wheel__names { --small: 0.55; height: 4.5em; font-size: clamp(2.1rem, 7vw, 4rem); }
+  .wheel__copy { gap: 1rem; }
   .wheel__cta { grid-area: cta; }
   .wheel__photo { aspect-ratio: auto; height: 100%; max-height: 90vw; align-self: end; }
   .faq > :first-child { position: static; }
