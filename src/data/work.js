@@ -92,7 +92,7 @@ export const places = [
       shot("japan", 43, 2975, 3972),
       shot("japan", 94, 5184, 3456),
       shot("japan", 120, 3456, 5184),
-      shot("japan", 36, 5184, 3456),
+      shot("japan", 57, 5184, 3456),
       shot("japan", 17, 3456, 5184),
       shot("japan", 40, 5184, 3456),
       shot("japan", 102, 3456, 5184),

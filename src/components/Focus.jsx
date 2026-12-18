@@ -6,7 +6,10 @@ import { getLenis } from "../hooks/useSmoothScroll.js";
   Photo mode for the Work page. Clicking a photo flies the camera into its row:
   the row is the same row (same sizes, same gaps, same order), just seen up close,
   so you still see a photo on the left and one on the right.
-  - drag, scroll, or use the arrow keys to move through it (it loops, like the row)
+  - drag, scroll, or use the arrow keys to move through it (it loops, like the row).
+    The camera rides a spring: whatever you do only changes where it is heading, and it
+    glides there, so moving never stops and restarts. The zoom blends from one photo's
+    size to the next as it passes between them.
   - the mini row at the bottom shows all the photos; the square marks the one you're on,
     and clicking any of them flies there (zooming out a little on long trips, like a map)
   - Close or Esc flies back out to the page
@@ -19,7 +22,6 @@ const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerpZoom = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t)); // even-feeling zoom
-const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const smoothstep = (a, b, t) => {
   const x = clamp((t - a) / (b - a), 0, 1);
@@ -124,9 +126,28 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       return best;
     };
 
-    // The camera: the point of the copy at the centre of the stage, and the zoom
+    // Where the camera sits between two neighbouring photos: a, b and how far along (0..1)
+    const between = (x) => {
+      let a = nearest(x);
+      if (x < cx(a)) a -= 1;
+      a = clamp(a, 0, 3 * n - 2);
+      return { a, b: a + 1, f: clamp((x - cx(a)) / (cx(a + 1) - cx(a)), 0, 1) };
+    };
+    // The zoom blends smoothly from one photo's size to the next as you pass between them
+    const zoomAt = (x) => {
+      const { a, b, f } = between(x);
+      return lerpZoom(fit(a), fit(b), smoothstep(0, 1, f));
+    };
+    const pitch = loopW / n; // average distance from one photo to the next
+
+    // The camera: the point of the copy at the centre of the screen (x) and the zoom (s).
+    // In photo mode it rides a spring towards aimX.
     const cam = { x: 0, y: 0, s: 1 / K };
-    let tween = null;
+    let aimX = 0;
+    let soft = 0; // aimX, eased, so even a long trip starts gently
+    let vel = 0;
+    let dip = 0; // zooms out a little while travelling far, like a map
+    let tween = null; // only the dive in and the flight out
     let phase = "opening";
     let drag = null;
     let wheel = null;
@@ -154,27 +175,12 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       }
     };
 
-    // Fly to photo j (an index into the three copies)
-    const goTo = (j, quick) => {
+    // Head for photo j (an index into the three copies); the spring does the rest
+    const goTo = (j) => {
       if (phase !== "open") return;
-      j = clamp(j, 0, 3 * n - 1);
-      const from = { x: cam.x, y: cam.y, s: cam.s };
-      const steps = Math.abs(j - nearest(cam.x));
-      const dip = steps > 1 ? Math.min(0.35, steps * 0.045) : 0; // zoom out a bit on long trips
-      const ease = quick || steps <= 1 ? easeOut : easeInOut;
-      tween = {
-        t0: performance.now(),
-        dur: reduced ? 0 : quick ? 560 : clamp(450 + steps * 70, 450, 1050),
-        flat: j,
-        fromX: from.x,
-        update(t) {
-          const e = ease(t);
-          cam.x = lerp(this.fromX, cx(this.flat), e);
-          cam.s = lerpZoom(from.s, fit(this.flat), e) * (1 - dip * Math.sin(Math.PI * e));
-        },
-      };
+      aimX = cx(clamp(j, 0, 3 * n - 1));
     };
-    const aim = () => (tween && tween.flat != null ? tween.flat : nearest(cam.x));
+    const aim = () => nearest(aimX);
 
     // The copies are identical, so whenever the camera drifts out of the middle one it
     // can jump back by a whole copy without anything visibly changing: endless loop
@@ -184,14 +190,37 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       if (cam.x < copyStart) dx = loopW;
       else if (cam.x >= copyStart + loopW) dx = -loopW;
       if (!dx) return;
-      const dn = dx > 0 ? n : -n;
       cam.x += dx;
-      if (tween && tween.flat != null) {
-        tween.fromX += dx;
-        tween.flat = clamp(tween.flat + dn, 0, 3 * n - 1);
+      aimX += dx;
+      soft += dx;
+      if (drag) drag.aim0 += dx;
+      if (wheel) wheel.start += dx > 0 ? n : -n;
+    };
+
+    // One frame of the spring (critically damped: it arrives without overshooting).
+    // Stiffer while your finger or mouse is holding it, so it follows closely.
+    const glide = (dt) => {
+      if (reduced) {
+        cam.x = soft = aimX;
+        vel = 0;
+      } else {
+        const w = drag ? 30 : 9;
+        const steps = Math.ceil(dt / 0.008);
+        const h = dt / steps;
+        for (let i = 0; i < steps; i++) {
+          soft = drag ? aimX : soft + (aimX - soft) * (1 - Math.exp(-h * 14));
+          vel += (w * w * (soft - cam.x) - 2 * w * vel) * h;
+          cam.x += vel * h;
+        }
+        if (Math.abs(aimX - cam.x) < 0.05 && Math.abs(vel) < 1) {
+          cam.x = soft = aimX;
+          vel = 0;
+        }
       }
-      if (drag) drag.cam0 += dx;
-      if (wheel) wheel.start += dn;
+      const far = Math.abs(aimX - cam.x) / pitch;
+      const want = reduced ? 0 : clamp((far - 1.2) * 0.07, 0, 0.28);
+      dip += (want - dip) * (1 - Math.exp(-dt * 5));
+      cam.s = zoomAt(cam.x) * (1 - dip);
     };
 
     // Dive in: the clicked photo moves from its spot on the page to the middle while the
@@ -229,6 +258,8 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         },
         done() {
           phase = "open";
+          aimX = soft = cam.x;
+          vel = 0;
           pageAt = null;
           main.style.transform = "";
           main.style.visibility = "hidden"; // fully covered now; no need to draw it
@@ -245,7 +276,8 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       phase = "closing";
       setUi(false);
       clearTimeout(wheelTimer);
-      tween = drag = wheel = null;
+      drag = wheel = null;
+      vel = 0;
       const j = nearest(cam.x);
       const k = j % n;
 
@@ -306,11 +338,12 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       },
     };
 
-    // Drag (mouse or touch). A press that doesn't move is a click: it flies to that photo.
+    // Drag (mouse or touch). Grabbing catches the row where it is, even mid-glide.
+    // A press that doesn't move is a click: it glides to that photo.
     const onDown = (e) => {
       if (phase !== "open" || e.button !== 0) return;
-      tween = null;
-      drag = { x0: e.clientX, cam0: cam.x, startFlat: nearest(cam.x), moved: false, trail: [] };
+      aimX = soft = cam.x;
+      drag = { x0: e.clientX, aim0: cam.x, s: cam.s, startFlat: nearest(cam.x), moved: false, trail: [] };
       try {
         stageEl.setPointerCapture(e.pointerId);
       } catch {
@@ -325,7 +358,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         stageEl.classList.add("is-dragging");
       }
       if (!drag.moved) return;
-      cam.x = drag.cam0 - dx / cam.s;
+      aimX = drag.aim0 - dx / drag.s;
       const now = performance.now();
       drag.trail.push({ x: e.clientX, t: now });
       while (drag.trail.length > 2 && now - drag.trail[0].t > 100) drag.trail.shift();
@@ -337,36 +370,36 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       stageEl.classList.remove("is-dragging");
       if (!d.moved) {
         const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-flat]");
-        goTo(hit ? +hit.dataset.flat : nearest(cam.x));
+        goTo(hit ? +hit.dataset.flat : d.startFlat);
         return;
       }
       const a = d.trail[0];
       const b = d.trail[d.trail.length - 1];
       const v = a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) : 0; // px per ms
-      let j = nearest(cam.x - (v * 240) / cam.s); // carry on a little with the flick
+      let j = nearest(aimX - (v * 260) / d.s); // a flick carries on
       const moved = e.clientX - d.x0;
       if (j === d.startFlat && Math.abs(moved) > 40) j += moved < 0 ? 1 : -1; // a short drag still turns the page
-      goTo(j, true);
+      goTo(j);
     };
 
-    // Wheel / trackpad: glides along, then settles on a photo once you stop
+    // Wheel / trackpad: moves where the camera is heading, so it glides along like the
+    // page does; once you stop it settles on the nearest photo (one notch = next photo)
     const onWheel = (e) => {
       e.preventDefault();
       if (phase !== "open") return;
       const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       const delta = raw * (e.deltaMode === 1 ? 40 : 1);
-      if (!wheel) wheel = { start: aim(), total: 0 };
-      tween = null;
+      if (!wheel) wheel = { start: nearest(aimX), total: 0 };
       wheel.total += delta;
-      cam.x += delta / cam.s;
+      aimX += (delta * 1.2) / cam.s;
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => {
         if (!wheel) return;
-        let j = nearest(cam.x);
+        let j = nearest(aimX);
         if (j === wheel.start && Math.abs(wheel.total) > 30) j += Math.sign(wheel.total);
         wheel = null;
-        goTo(j, true);
-      }, 130);
+        goTo(j);
+      }, 160);
     };
 
     const onKey = (e) => {
@@ -377,13 +410,44 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       e.preventDefault(); // the page underneath stays put
     };
 
-    // On resize, just re-frame the photo you're on
+    // The mini row's square follows the camera continuously, sliding between thumbnails
+    const square = squareRef.current;
+    let thumbs = [];
+    const measureThumbs = () => {
+      thumbs = [...miniRef.current.querySelectorAll(".focus__thumb")].map((t) => ({
+        l: t.offsetLeft,
+        t: t.offsetTop,
+        w: t.offsetWidth,
+        h: t.offsetHeight,
+      }));
+    };
+    measureThumbs();
+    const placeSquare = () => {
+      const { a, b, f } = between(cam.x);
+      let ka = a % n;
+      let kb = b % n;
+      let t = f;
+      if (kb !== ka + 1) {
+        // passing from the last photo to the first: jump across at the halfway point
+        // rather than sweeping back over the whole row
+        if (f < 0.5) kb = ka;
+        else ka = kb;
+        t = 0;
+      }
+      const A = thumbs[ka];
+      const B = thumbs[kb];
+      if (!A || !B) return;
+      square.style.transform = `translate3d(${lerp(A.l, B.l, t) - 4}px, ${lerp(A.t, B.t, t) - 4}px, 0)`;
+      square.style.width = `${lerp(A.w, B.w, t) + 8}px`;
+      square.style.height = `${lerp(A.h, B.h, t) + 8}px`;
+    };
+
+    // On resize, re-frame the photo you're on
     const onResize = () => {
+      measureThumbs();
       if (phase !== "open") return;
-      const j = aim();
-      tween = null;
-      cam.x = cx(j);
-      cam.s = fit(j);
+      aimX = soft = cam.x = cx(aim());
+      vel = 0;
     };
 
     stageEl.addEventListener("pointerdown", onDown);
@@ -398,7 +462,16 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
 
     let shown = -1;
     let raf;
+    let last = performance.now();
+    const want = (f, set) => {
+      for (let d = -NEAR; d <= NEAR; d++) {
+        const g = f + d;
+        if (g >= 0 && g < 3 * n && !set.has(g)) set.add(g);
+      }
+    };
     const tick = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
       if (tween) {
         const t = tween.dur ? clamp((now - tween.t0) / tween.dur, 0, 1) : 1;
         tween.update(t);
@@ -407,23 +480,25 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           tween = null;
           done?.();
         }
+      } else if (phase === "open") {
+        glide(dt);
       }
       rebase();
-      if (phase !== "closed") apply();
+      if (phase !== "closed") {
+        apply();
+        placeSquare();
+      }
       const j = nearest(cam.x);
-      if (j !== shown) {
-        shown = j;
+      const goal = phase === "open" ? nearest(aimX) : j;
+      if (j * 1000 + goal !== shown) {
+        shown = j * 1000 + goal;
         setCurrent(j % n);
+        // full-size files for where you are and where you're heading
         setLoaded((prev) => {
-          let next = prev;
-          for (let d = -NEAR; d <= NEAR; d++) {
-            const f = j + d;
-            if (f >= 0 && f < 3 * n && !next.has(f)) {
-              if (next === prev) next = new Set(prev);
-              next.add(f);
-            }
-          }
-          return next;
+          const next = new Set(prev);
+          want(j, next);
+          want(goal, next);
+          return next.size === prev.size ? prev : next;
         });
       }
       raf = requestAnimationFrame(tick);
@@ -451,16 +526,6 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     // set up once per opening
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The square in the mini row glides to the photo you're on
-  useLayoutEffect(() => {
-    const thumb = miniRef.current?.children[current];
-    const sq = squareRef.current;
-    if (!thumb || !sq) return;
-    sq.style.transform = `translate(${thumb.offsetLeft - 4}px, ${thumb.offsetTop - 4}px)`;
-    sq.style.width = `${thumb.offsetWidth + 8}px`;
-    sq.style.height = `${thumb.offsetHeight + 8}px`;
-  }, [current]);
 
   // Move keyboard focus into the dialog once it is open, and back to the photo afterwards
   useEffect(() => {
