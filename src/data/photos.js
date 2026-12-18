@@ -61,8 +61,8 @@ export const photos = {
         alt: "Forested green mountains rising behind a calm river in Kyoto" },
       { src: photo("kyoto-pine-garden.jpg"), title: "Pine Garden", place: "Kyoto, Japan",
         alt: "Sculpted pines and rocks around a still garden pond under a blue sky" },
-      { src: photo("hero/P60.jpg"), title: "Over the Hills", place: "Prague, Czechia",
-        alt: "Red rooftops running out to green hills on the edge of Prague" },
+      { src: photo("kyoto-moss-garden.jpg"), title: "Moss Garden", place: "Kyoto, Japan",
+        alt: "Lichen-covered rocks and young maples on a mossy bank above a still garden pond" },
     ],
   },
 
