@@ -40,6 +40,7 @@ const DRIFT = 0.07; // ...and their pictures are 7% larger inside the frame, dri
 const OPEN_MS = 1150;
 const CLOSE_MS = 950;
 const NEAR = 2; // full-size files load for the photo you're on and 2 either side
+const MAX_WAIT_MS = 250; // longest the dive waits for its photos to be ready to paint
 
 // The area photos sit in: tops flush just below the top bar, down to the mini row
 function stage() {
@@ -230,16 +231,31 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     // Dive in: the clicked photo moves from its spot on the page to the middle while the
     // camera zooms in; the page zooms with it and fades away behind
     pageAt = { x: rect.left - left[gi] / K, y: rect.top };
-    // The copy now stands exactly where the row was; hide the real row so it can never
-    // show through behind it (if it was still sliding or easing back from a hover)
-    row.box.style.visibility = "hidden";
+    // The copy stands exactly where the row was, but its photos are new <img>s that still
+    // have to be decoded: swapping straight away left a blank frame (a white flash). So
+    // the real row stays on screen until the copy's photos near the clicked one can paint,
+    // then the two swap in one frame and the dive starts (never waiting more than MAX_WAIT_MS).
+    track.style.visibility = "hidden";
+    let swapped = false;
+    const swap = () => {
+      if (swapped) return;
+      swapped = true;
+      track.style.visibility = "";
+      row.box.style.visibility = "hidden"; // so it can never show through behind the copy
+      if (tween) tween.t0 = performance.now();
+    };
+    const near = items.slice(Math.max(0, gi - n), Math.min(3 * n, gi + n + 1));
+    Promise.all(near.map((fig) => fig.querySelector("img")?.decode().catch(() => {}))).then(() =>
+      requestAnimationFrame(swap)
+    );
+    const swapTimer = setTimeout(swap, MAX_WAIT_MS);
     {
       const s0 = 1 / K;
       const s1 = focusZoom();
       const from = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
       let uiShown = false;
       tween = {
-        t0: performance.now(),
+        t0: Infinity, // holds at the start until the swap (above)
         dur: reduced ? 0 : OPEN_MS,
         update(t) {
           const e = easeInOut(t);
@@ -262,6 +278,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           }
         },
         done() {
+          swap(); // (already done, unless there was no dive: reduced motion)
           phase = "open";
           aimX = soft = cam.x;
           vel = 0;
@@ -541,6 +558,8 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(wheelTimer);
+      clearTimeout(swapTimer);
+      swapped = true; // a late decode must not hide the row again
       stageEl.removeEventListener("pointerdown", onDown);
       stageEl.removeEventListener("pointermove", onMove);
       stageEl.removeEventListener("pointerup", onUp);
