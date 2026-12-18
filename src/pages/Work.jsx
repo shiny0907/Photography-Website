@@ -69,6 +69,32 @@ function useRowMotion(rowsRef) {
   useEffect(() => {
     const reduced = reducedMotion();
     let frame;
+    // Hover follows the mouse, but scrolling slides the rows under a cursor that is
+    // standing still. So the last cursor position is kept, and once a row comes to
+    // rest it checks which photo is under it now, without waiting for the mouse to move.
+    const pointer = { x: 0, y: 0, on: false };
+    let lastScroll = 0;
+    const onPointer = (e) => {
+      if (e.pointerType !== "mouse") return;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.on = true;
+    };
+    const onOut = (e) => {
+      if (!e.relatedTarget) pointer.on = false; // left the window
+    };
+    const onScroll = () => {
+      lastScroll = performance.now();
+      rowsRef.current.forEach((r) => r && (r.recheck = true));
+    };
+    addEventListener("pointermove", onPointer, { passive: true });
+    document.addEventListener("pointerout", onOut);
+    addEventListener("scroll", onScroll, { passive: true });
+    const underCursor = (r) => {
+      if (!pointer.on) return null;
+      const el = document.elementFromPoint(pointer.x, pointer.y);
+      return el && r.box.contains(el) ? el.closest(".row__item") : null;
+    };
     const tick = () => {
       const vh = innerHeight;
       rowsRef.current.forEach((r, i) => {
@@ -95,14 +121,28 @@ function useRowMotion(rowsRef) {
         r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : 0.07);
         if (Math.abs(target - r.x) < 0.05) r.x = target;
         // after a drag, hover comes back only once the row has stopped gliding
-        if (r.locked && !r.dragging && !r.focus && Math.abs(target - r.x) < 0.5) r.locked = false;
+        const still = !r.dragging && !r.focus && Math.abs(target - r.x) < 0.5;
+        if (r.locked && still) {
+          r.locked = false;
+          r.recheck = true;
+        }
+        // at rest after a scroll or a drag: hover whatever is under the cursor now
+        if (r.recheck && still && !r.locked && performance.now() - lastScroll > 120) {
+          r.recheck = false;
+          if (matchMedia("(pointer: fine)").matches) r.setHover(underCursor(r));
+        }
         const shown = r.loop > 0 ? (((r.x % r.loop) - r.loop) % r.loop) : r.x; // always within (-loop, 0]
         r.track.style.transform = `translate3d(${shown.toFixed(2)}px, 0, 0)`;
       });
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("pointermove", onPointer);
+      document.removeEventListener("pointerout", onOut);
+      removeEventListener("scroll", onScroll);
+    };
   }, [rowsRef]);
 }
 
