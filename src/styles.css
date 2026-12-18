@@ -1062,6 +1062,15 @@ html.page-leaving #page { opacity: 0; }
   color: var(--dim);
 }
 .wheel__photo { grid-area: photo; aspect-ratio: 2 / 1; }
+/* The photo wipes up over the last one. An animation (not a transition) so it replays
+   every time a photo comes back, even one that was just showing underneath. */
+.wheel__photo .pano-slides img.is-current {
+  transition: none;
+  animation: wheel-wipe 1.2s var(--ease-reveal) both, wheel-settle 1.8s var(--ease-reveal) both;
+}
+@keyframes wheel-wipe { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes wheel-settle { from { transform: scale(1.08); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wheel__photo .pano-slides img.is-current { animation: none; } }
 
 .faq {
   margin-top: var(--space);
