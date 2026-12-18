@@ -58,17 +58,14 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /*
   The service wheel. The section is several screens tall and its stage stays pinned
   while you scroll through it; the scroll turns the wheel one service at a time.
-  Each name sits on the wheel COPIES times, so it always wraps around: below the
-  last service the first one comes round again, like an endless loop.
+  It starts on the first service and ends on the last, then the page carries on.
   The selected name is full size; the rest shrink and fade the further away they are.
   Click a name to turn the wheel to it.
 */
-const COPIES = 3;
 const HOLD = 0.4; // share of each service's scroll where the wheel rests on it
 
 function ServiceWheel() {
   const N = services.length;
-  const ring = Array.from({ length: N * COPIES }, (_, k) => k % N);
   const section = useRef(null);
   const names = useRef(null);
   const items = useRef([]);
@@ -82,7 +79,6 @@ function ServiceWheel() {
 
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const L = N * COPIES;
     let p = null;
     let shown = 0;
     let frame;
@@ -106,8 +102,7 @@ function ServiceWheel() {
       const step = fs * SMALL * 1.55; // between the small names
       items.current.forEach((node, k) => {
         if (!node) return;
-        let d = (((k - p) % L) + L) % L;
-        if (d >= L / 2) d -= L;
+        const d = k - p;
         const a = Math.abs(d);
         const y = Math.sign(d) * (near * Math.min(a, 1) + step * Math.max(a - 1, 0));
         const scale = 1 - (1 - SMALL) * Math.min(a, 1);
@@ -144,16 +139,15 @@ function ServiceWheel() {
     <section ref={section} className="wheel" style={{ "--n": N }} aria-label="Services">
       <div className="wheel__stage wrap">
         <ul ref={names} className="wheel__names">
-          {ring.map((idx, k) => (
-            <li key={k} ref={(el) => (items.current[k] = el)} className="wheel__item" aria-hidden={k >= N}>
+          {services.map((svc, idx) => (
+            <li key={svc.name} ref={(el) => (items.current[idx] = el)} className="wheel__item">
               <button
                 type="button"
                 className={`wheel__name ${idx === active ? "is-active" : ""}`}
-                tabIndex={k < N ? 0 : -1}
                 aria-current={idx === active ? "true" : undefined}
                 onClick={() => turnTo(idx)}
               >
-                {services[idx].name}
+                {svc.name}
               </button>
             </li>
           ))}
