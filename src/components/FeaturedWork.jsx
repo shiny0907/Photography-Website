@@ -27,8 +27,8 @@ const VARIANT = { wide: "landscape", tall: "portrait" };
   travels each way, as a share of the frame's height; it must stay within the extra
   size, (PARALLAX_SCALE - 1) / 2, so the edges never show.
 */
-const PARALLAX_SCALE = 1.12;
-const DRIFT = 0.05;
+const PARALLAX_SCALE = 1.3;
+const DRIFT = 0.13;
 
 function useParallax(figures) {
   useEffect(() => {
