@@ -70,8 +70,11 @@ export function Caption({ title, place, className = "" }) {
 export function SectionHead({ label, children }) {
   return (
     <div>
+      {/* The span takes the rise; the star inside stays free to spin (both set transform) */}
       <Pop className="mark-wrap">
-        <Star className="mark" />
+        <span className="mark-box">
+          <Star className="mark" />
+        </span>
       </Pop>
       <RiseText className="label" delay={0.09}>{label}</RiseText>
       <RiseText as="h2" className="heading" delay={0.18}>

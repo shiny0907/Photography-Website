@@ -69,6 +69,7 @@ img { display: block; max-width: 100%; }
   will-change: transform;
 }
 
+.mark-box { display: block; }
 .mark {
   display: block;
   width: 18px;
