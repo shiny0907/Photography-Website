@@ -26,14 +26,14 @@ const smoothstep = (a, b, t) => {
   return x * x * (3 - 2 * x);
 };
 
-const FILL_H = 0.86; // a photo fills up to 86% of the space between the top bar and the mini row
+const AIR = 16; // px kept free between the photo you're on and the mini row
 // ...and at most 60% of the width (78% on phones), so its neighbours still show
 const fillW = () => (innerWidth < 700 ? 0.78 : 0.6);
 const OPEN_MS = 1150;
 const CLOSE_MS = 950;
 const NEAR = 2; // full-size files load for the photo you're on and 2 either side
 
-// The area photos sit in: below the top bar, above the mini row
+// The area photos sit in: tops flush just below the top bar, down to the mini row
 function stage() {
   const top = clamp(innerHeight * 0.1, 64, 100);
   const bottom = clamp(innerHeight * 0.2, 120, 190);
@@ -72,7 +72,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     const ph = sizes.map((f) => rowH * f);
 
     // How much photo k is magnified when you're on it (page px -> screen px)
-    const zoomFor = (k) => Math.min((FILL_H * stage().h) / ph[k], (fillW() * innerWidth) / pw[k]);
+    const zoomFor = (k) => Math.min((stage().h - AIR) / ph[k], (fillW() * innerWidth) / pw[k]);
     // The copy is built at the largest magnification, so the camera only ever scales it
     // down: every photo stays crisp
     const K = Math.max(...place.photos.map((_, k) => zoomFor(k)));
@@ -84,9 +84,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     const gi = n + start.index; // the clicked photo, in the middle copy
     const grown = clamp(rect.height / ph[start.index], 1, 1.6);
     let grow = grown;
-    // 0 = top-aligned like the page row, 1 = all centred on one line (photo mode)
-    let align = 0;
-    // 0 = full screen, 1 = photos framed between the top bar and the mini row
+    // 0 = full screen, 1 = taller neighbours pass behind the mini row's strip
     let frame = 0;
 
     const left = new Array(3 * n);
@@ -101,7 +99,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         width[j] = pw[k] * K * g;
         height[j] = ph[k] * K * g;
         const s = items[j].style;
-        s.transform = `translate3d(${x}px, ${(-align * height[j]) / 2}px, 0)`;
+        s.transform = `translate3d(${x}px, 0, 0)`;
         s.width = `${width[j]}px`;
         s.height = `${height[j]}px`;
         x += width[j] + gap;
@@ -112,7 +110,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
 
     const fit = (j) => zoomFor(j % n) / K;
     const cx = (j) => left[j] + width[j] / 2;
-    const cy = (j) => (height[j] * (1 - align)) / 2;
+    const cy = (j) => height[j] / 2;
     const nearest = (x) => {
       let best = 0;
       let bd = Infinity;
@@ -142,7 +140,9 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
 
     const apply = () => {
       const { cy: stageY, top, bottom } = stage();
-      stageEl.style.clipPath = frame ? `inset(${top * frame}px 0 ${bottom * frame}px 0)` : "";
+      stageEl.style.clipPath = frame ? `inset(0 0 ${bottom * frame}px 0)` : "";
+      // in photo mode every top edge sits on one line under the top bar, like the page row
+      if (phase === "open") cam.y = (stageY - top) / cam.s;
       const tx = innerWidth / 2 - cam.s * cam.x;
       const ty = stageY - cam.s * cam.y;
       track.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${cam.s})`;
@@ -170,7 +170,6 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         update(t) {
           const e = ease(t);
           cam.x = lerp(this.fromX, cx(this.flat), e);
-          cam.y = lerp(from.y, cy(this.flat), e);
           cam.s = lerpZoom(from.s, fit(this.flat), e) * (1 - dip * Math.sin(Math.PI * e));
         },
       };
@@ -198,6 +197,9 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     // Dive in: the clicked photo moves from its spot on the page to the middle while the
     // camera zooms in; the page zooms with it and fades away behind
     pageAt = { x: rect.left - left[gi] / K, y: rect.top };
+    // The copy now stands exactly where the row was; hide the real row so it can never
+    // show through behind it (if it was still sliding or easing back from a hover)
+    row.box.style.visibility = "hidden";
     {
       const s0 = 1 / K;
       const s1 = fit(gi);
@@ -212,13 +214,12 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           // never show different layouts at the same time
           bg.style.opacity = smoothstep(0.04, 0.5, t);
           grow = lerp(grown, 1, smoothstep(0.5, 0.95, t));
-          align = smoothstep(0.5, 0.95, t);
           frame = smoothstep(0.55, 1, t);
           layout();
-          const { cy: stageY } = stage();
+          const { cy: stageY, top } = stage();
           cam.s = lerpZoom(s0, s1, e);
           const sx = lerp(from.x, innerWidth / 2, e);
-          const sy = lerp(from.y, stageY, e);
+          const sy = lerp(from.y, top + (cam.s * height[gi]) / 2, e); // ends flush with the top line
           cam.x = cx(gi) - (sx - innerWidth / 2) / cam.s;
           cam.y = cy(gi) - (sy - stageY) / cam.s;
           if (!uiShown && t > 0.55) {
@@ -231,7 +232,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           pageAt = null;
           main.style.transform = "";
           main.style.visibility = "hidden"; // fully covered now; no need to draw it
-          row.setHover?.(null); // the page row settles back behind the scenes
+          row.setHover?.(null); // the page row settles back behind the scenes, hidden
         },
       };
       tween.update(0);
@@ -277,8 +278,6 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         dur: reduced ? 0 : CLOSE_MS,
         update(t) {
           const e = easeInOut(t);
-          // back to the page row's shape first, then the page fades in underneath
-          align = 1 - smoothstep(0, 0.4, t);
           frame = 1 - smoothstep(0, 0.35, t);
           layout();
           const { cy: stageY } = stage();
@@ -291,6 +290,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         },
         done() {
           phase = "closed";
+          row.box.style.visibility = ""; // the real row takes over, in exactly the same spot
           onClose();
         },
       };
@@ -383,7 +383,6 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       const j = aim();
       tween = null;
       cam.x = cx(j);
-      cam.y = cy(j);
       cam.s = fit(j);
     };
 
@@ -444,6 +443,7 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       main.style.transform = "";
       main.style.transformOrigin = "";
       main.style.visibility = "";
+      row.box.style.visibility = "";
       document.documentElement.classList.remove("focus-open");
       row.focus = false; // the row's hover comes back once it is at rest
       lenis?.start();
