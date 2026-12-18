@@ -29,7 +29,7 @@ export default function App() {
   return (
     <>
       <Nav route={route} />
-      {/* #page is what fades between pages and what the photo viewer "pushes into" */}
+      {/* #page is what fades between pages */}
       <div id="page" key={route}>
         {route === "work" ? <Work /> : <Home />}
         <Footer />

@@ -181,12 +181,11 @@ img { display: block; max-width: 100%; }
 }
 
 .nav.is-hidden,
-html.viewer-open .nav { transform: translateY(-100%); }
+html.focus-open .nav { transform: translateY(-100%); }
 
 /* Page swap: the old page fades out, the new one fades in */
 #page { transition: opacity 0.45s ease; overflow-x: clip; }
 html.page-leaving #page { opacity: 0; }
-html.viewer-open { overflow: hidden; }
 
 .nav__logo {
   font-family: var(--font-display);
@@ -796,105 +795,187 @@ html.viewer-open { overflow: hidden; }
   pointer-events: none;
 }
 .row__item.is-waiting { opacity: 0; }
+.row__item:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.row__probe { position: absolute; width: 0; height: var(--row-h); visibility: hidden; pointer-events: none; }
 
 @media (hover: hover) and (pointer: fine) {
   /* the whole photo grows (same shape, nothing cropped) and pushes the others out */
-  .row:not(.is-dragging) .row__item:hover { --size: calc(var(--row-h) * var(--f) * 1.25); }
+  .row__item.is-hovered { --size: calc(var(--row-h) * var(--f) * 1.25); }
 }
 
-/* ---------- Photo viewer ---------- */
+/* ---------- Photo mode (Work page, after clicking a photo) ---------- */
 
-.viewer {
+.focus {
   position: fixed;
   inset: 0;
-  z-index: 100;
-  color: var(--on-dark);
+  z-index: 200;
+  overscroll-behavior: contain;
 }
-.viewer__backdrop {
+.focus__bg {
   position: absolute;
   inset: 0;
-  background: #0c0c0c;
+  background: var(--bg);
+  opacity: 0;
 }
-.viewer__frame {
+.focus__stage {
   position: absolute;
+  inset: 0;
   overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.focus__stage.is-dragging { cursor: grabbing; }
+.focus__track {
+  position: absolute;
+  left: 0;
+  top: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
-.viewer__zoom {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  cursor: zoom-in;
-  transition: transform 0.6s var(--ease-reveal), transform-origin 0.2s ease-out;
+.focus__item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  overflow: hidden;
 }
-.viewer__zoom.is-zoomed { transform: scale(2.4); cursor: zoom-out; }
-.viewer__zoom img {
+.focus__item img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  user-select: none;
+  pointer-events: none;
 }
+.focus__full { opacity: 0; transition: opacity 0.5s ease; }
+.focus__full.is-loaded { opacity: 1; }
 
-.viewer__bar {
+/* Top bar and mini row fade in once the camera has arrived */
+.focus__ui {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+.focus.has-ui .focus__ui { opacity: 1; }
+.focus.has-ui .focus__ui button { pointer-events: auto; }
+
+.focus__top {
   position: absolute;
-  left: max(24px, 6vw);
-  right: max(24px, 6vw);
-  height: max(72px, 10vh);
+  top: 0;
+  left: var(--pad);
+  right: var(--pad);
+  height: clamp(64px, 10vh, 100px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
   font-family: var(--font-heading);
   font-weight: 600;
-  animation: viewer-ui-in 0.6s 0.45s both;
 }
-.viewer__bar--top { top: 0; }
-.viewer__bar--bottom { bottom: 0; }
-.viewer.is-closing .viewer__bar { opacity: 0; transition: opacity 0.25s; animation: none; }
-@keyframes viewer-ui-in { from { opacity: 0; } to { opacity: 1; } }
-
-.viewer__place {
+.focus__place {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
   font-family: var(--font-display);
   font-stretch: var(--display-width);
   font-weight: 800;
-  font-size: 1.6rem;
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
   letter-spacing: -0.01em;
   text-transform: uppercase;
 }
-.viewer__close {
+.focus__index {
+  font-family: var(--font-heading);
+  font-stretch: normal;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--dim);
+}
+.focus__close {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0 0 0.1em;
   font: inherit;
-  color: inherit;
+  font-size: 1.05rem;
+  color: var(--ink);
   border: 0;
   cursor: pointer;
   background: linear-gradient(currentColor, currentColor) no-repeat right bottom / 0 1px;
   transition: background-size 0.5s var(--ease-reveal);
 }
-.viewer__close:hover { background-size: 100% 1px; background-position: left bottom; }
-.viewer__close svg {
-  width: 1.05rem;
-  height: 1.05rem;
+.focus__close:hover,
+.focus__close:focus-visible { background-size: 100% 1px; background-position: left bottom; outline: none; }
+.focus__close svg {
+  width: 0.95rem;
+  height: 0.95rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 6;
   stroke-linecap: square;
 }
-.viewer__count { font-variant-numeric: tabular-nums; }
-.viewer__count span,
-.viewer__hint { color: var(--on-dark-dim); }
-.viewer__hint { font-family: var(--font-body); font-weight: 400; font-size: 0.9rem; }
-.viewer__steps { display: flex; gap: 0.75rem; }
+
+/* Mini row: every photo of the place, same shapes as the big row; the square marks yours */
+.focus__bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(120px, 20vh, 190px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+.focus__mini {
+  --mini-h: clamp(22px, min(5.4vh, 6vw), 58px);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(4px, 0.5vw, 7px);
+  height: var(--mini-h);
+}
+.focus__thumb {
+  flex: none;
+  height: calc(var(--mini-h) * var(--f));
+  width: calc(var(--mini-h) * var(--f) * var(--ar));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.3s ease;
+}
+.focus__thumb:hover,
+.focus__thumb[aria-current="true"] { opacity: 1; }
+.focus__thumb:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.focus__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.focus__square {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 2px solid var(--ink);
+  pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.focus__count {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.focus__count span { color: var(--dim); }
 
 @media (max-width: 900px) {
   .place__head { flex-wrap: wrap; }
   .row { --row-h: clamp(180px, 34vh, 300px); }
-  .viewer__hint { display: none; }
   .expertise,
   .split,
   .panorama,

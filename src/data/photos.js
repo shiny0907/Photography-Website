@@ -15,7 +15,7 @@ const HERO_POOL = [
   "B62", "B4", "B25", "B49",
   "N2", "N23", "N73", "N103", "N111",
   "H3", "H4", "H28", "H98", "H131",
-  "J79", "J22", "J16", "J40", "J94", "J137", "J31",
+  "J79", "J22", "J16", "J40", "J94", "J137", "J36",
 ];
 
 export const photos = {
@@ -31,8 +31,8 @@ export const photos = {
     Streets: [
       { src: photo("manila-chinatown.jpg"), title: "Chinatown", place: "Manila, Philippines",
         alt: "Red lanterns strung over a busy Manila Chinatown street packed with motorbikes" },
-      { src: photo("hero/J31.jpg"), title: "Karaoke Row", place: "Tokyo, Japan",
-        alt: "A white car parked under glowing pink and blue karaoke signs in Tokyo at night" },
+      { src: photo("hero/J36.jpg"), title: "GT-R Night", place: "Tokyo, Japan",
+        alt: "A white Nissan GT-R rolling out from under a Tokyo overpass at night" },
       { src: photo("hero/N103.jpg"), title: "Carriage Stand", place: "New York, USA",
         alt: "A horse and white carriage waiting at the edge of Central Park on a wet day" },
       { src: photo("hero/H4.jpg"), title: "Kalesa", place: "Manila, Philippines",

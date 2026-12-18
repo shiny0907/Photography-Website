@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { places } from "../data/work.js";
 import { RiseText } from "../components/Rise.jsx";
+import Focus from "../components/Focus.jsx";
 
 /*
   Full portfolio: one row per place, portrait and landscape shots scattered at
   different heights.
   - Scrolling slides the rows sideways in alternating directions (row 1 left, row 2 right...)
   - Rows can also be dragged (or swiped) to reach any photo
-  - Hovering a photo grows the whole photo (box and all) and pushes its neighbours apart
-  - Arriving on the page, the photos fly in from every side like puzzle pieces filling in
+  - Hovering a photo grows the whole photo (box and all) and pushes its neighbours apart.
+    Hover is off while a row is being dragged or is still gliding, so the two never fight.
+  - Arriving on the page, the photos you can see fly in through a tunnel
+  - Clicking a photo zooms the camera into that row (see Focus.jsx)
 */
 
 // Per-photo height as a fraction of the row height. All photos share one straight top
@@ -91,6 +94,8 @@ function useRowMotion(rowsRef) {
         }
         r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : 0.07);
         if (Math.abs(target - r.x) < 0.05) r.x = target;
+        // after a drag, hover comes back only once the row has stopped gliding
+        if (r.locked && !r.dragging && !r.focus && Math.abs(target - r.x) < 0.5) r.locked = false;
         const shown = r.loop > 0 ? (((r.x % r.loop) - r.loop) % r.loop) : r.x; // always within (-loop, 0]
         r.track.style.transform = `translate3d(${shown.toFixed(2)}px, 0, 0)`;
       });
@@ -167,7 +172,7 @@ function useArrival() {
   }, []);
 }
 
-function Row({ place, index, register }) {
+function Row({ place, index, register, onOpen }) {
   const box = useRef(null);
   const track = useRef(null);
   const state = useRef(null);
@@ -175,6 +180,23 @@ function Row({ place, index, register }) {
   useEffect(() => {
     const r = { box: box.current, track: track.current, x: 0, drag: 0, hover: 0, loop: 0, count: place.photos.length };
     state.current = r;
+
+    // Hover: the photo grows; shifting the row by half the growth pushes both neighbours out.
+    // Driven from here (not CSS :hover) so it can be switched off while dragging.
+    r.setHover = (fig) => {
+      if (r.hoverEl === fig) return;
+      if (r.hoverEl) r.hoverEl.classList.remove("is-hovered");
+      r.hoverEl = fig;
+      clearTimeout(r.settle);
+      if (fig) {
+        r.hover = -(fig.offsetWidth * HOVER_GROW) / 2; // measured before it grows
+        fig.classList.add("is-hovered");
+        r.hovered = true;
+      } else {
+        r.hover = 0;
+        r.settle = setTimeout(() => (r.hovered = false), 800); // let the shrink finish before re-measuring
+      }
+    };
     register(index, r);
 
     // Drag (mouse or touch). Pointer capture only starts once it is clearly a drag,
@@ -194,11 +216,14 @@ function Row({ place, index, register }) {
       velocity = 0;
     };
     const onMove = (e) => {
-      if (!down) return;
+      if (!down) {
+        if (e.pointerType === "mouse" && !r.locked) r.setHover(e.target.closest(".row__item"));
+        return;
+      }
       const dx = e.clientX - startX;
       if (!r.dragging && Math.abs(dx) > 5) {
-        r.dragging = r.moved = true;
-        r.hover = 0;
+        r.dragging = r.moved = r.locked = true; // no hover until the row comes to rest
+        r.setHover(null);
         el.classList.add("is-dragging");
         try {
           el.setPointerCapture(e.pointerId);
@@ -222,6 +247,8 @@ function Row({ place, index, register }) {
     el.addEventListener("pointermove", onMove);
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
+    const onLeave = () => r.setHover(null);
+    el.addEventListener("pointerleave", onLeave);
     // stop the browser's own image dragging
     const noDrag = (e) => e.preventDefault();
     el.addEventListener("dragstart", noDrag);
@@ -231,24 +258,23 @@ function Row({ place, index, register }) {
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("pointerleave", onLeave);
       el.removeEventListener("dragstart", noDrag);
+      clearTimeout(r.settle);
       register(index, null);
     };
   }, [index, register, place.photos.length]);
 
-  // Hover: the photo widens; shifting the row by half the growth pushes both neighbours out
-  const enter = (e) => {
+  // A click (not the end of a drag) opens the photo
+  const open = (e, i) => {
     const r = state.current;
-    if (e.pointerType !== "mouse" || !r || r.dragging) return;
-    r.hover = -(e.currentTarget.offsetWidth * HOVER_GROW) / 2;
-    r.hovered = true;
+    if (!r || r.moved) return;
+    onOpen(index, i, e.currentTarget);
   };
-  const leave = () => {
-    const r = state.current;
-    if (!r) return;
-    r.hover = 0;
-    clearTimeout(r.settle);
-    r.settle = setTimeout(() => (r.hovered = false), 800); // let the shrink finish before re-measuring
+  const openByKey = (e, i) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    onOpen(index, i, e.currentTarget);
   };
 
   return (
@@ -261,6 +287,7 @@ function Row({ place, index, register }) {
         </span>
       </header>
       <div className="row" ref={box}>
+        <i className="row__probe" aria-hidden="true" />
         <div className="row__track" ref={track}>
           {[0, 1].map((copy) =>
             place.photos.map((p, i) => (
@@ -269,9 +296,12 @@ function Row({ place, index, register }) {
                 className="row__item is-waiting"
                 style={shapeFor(p, i)}
                 data-photo={p.id}
+                data-index={i}
                 aria-hidden={copy === 1 || undefined}
-                onPointerEnter={enter}
-                onPointerLeave={leave}
+                role={copy === 0 ? "button" : undefined}
+                tabIndex={copy === 0 ? 0 : -1}
+                onClick={(e) => open(e, i)}
+                onKeyDown={(e) => openByKey(e, i)}
               >
                 <img
                   src={p.thumb}
@@ -291,6 +321,7 @@ function Row({ place, index, register }) {
 
 export default function Work() {
   const rows = useRef([]);
+  const [focus, setFocus] = useState(null);
   useRowMotion(rows);
   useArrival();
 
@@ -298,15 +329,31 @@ export default function Work() {
     rows.current[i] = r;
   }, []);
 
+  const openPhoto = useCallback((rowIndex, index, fig) => {
+    const r = rows.current[rowIndex];
+    if (!r || r.focus) return;
+    r.focus = r.locked = true; // the row holds still (no hover) while it is zoomed into
+    setFocus({ rowIndex, index, fig, rect: fig.getBoundingClientRect() });
+  }, []);
+  const closePhoto = useCallback(() => setFocus(null), []);
 
   return (
     <main id="top" className="work-page">
       <div className="places-list">
         {places.map((place, i) => (
-          <Row key={place.slug} place={place} index={i} register={register} />
+          <Row key={place.slug} place={place} index={i} register={register} onOpen={openPhoto} />
         ))}
       </div>
-
+      {focus && (
+        <Focus
+          place={places[focus.rowIndex]}
+          placeIndex={focus.rowIndex}
+          sizes={places[focus.rowIndex].photos.map((p, i) => shapeFor(p, i)["--f"])}
+          row={rows.current[focus.rowIndex]}
+          start={focus}
+          onClose={closePhoto}
+        />
+      )}
     </main>
   );
 }
