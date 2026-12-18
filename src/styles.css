@@ -829,7 +829,10 @@ html.page-leaving #page { opacity: 0; }
   user-select: none;
   -webkit-user-select: none;
 }
-.focus__stage.is-dragging { cursor: grabbing; }
+.focus__stage { cursor: zoom-out; } /* empty space: a click goes back out */
+.focus__item { cursor: grab; }
+.focus__stage.is-dragging,
+.focus__stage.is-dragging .focus__item { cursor: grabbing; }
 .focus__track {
   position: absolute;
   left: 0;
@@ -862,6 +865,7 @@ html.page-leaving #page { opacity: 0; }
 }
 .focus.has-ui .focus__ui { opacity: 1; }
 .focus.has-ui .focus__ui button { pointer-events: auto; }
+.focus.has-ui .focus__mini { pointer-events: auto; } /* a near miss between thumbnails doesn't close */
 
 .focus__top {
   position: absolute;

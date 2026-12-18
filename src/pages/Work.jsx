@@ -20,6 +20,7 @@ const TALL = [0.92, 0.8, 1, 0.86];
 const WIDE = [0.6, 0.7, 0.54, 0.66, 0.58];
 
 // a hovered photo grows 25% (styles.css); its layout width, ignoring the arrival transforms
+const DRAG_GAIN = 2; // the row moves twice as far as the hand, so 15 photos are a short drag
 const widthOf = (fig) => parseFloat(getComputedStyle(fig).width);
 const TRAVEL = 0.3; // how far scrolling slides a row: 30% of the screen width, gently
 const pad = (n) => String(n).padStart(2, "0");
@@ -282,13 +283,13 @@ function Row({ place, index, register, onOpen }) {
       if (!r.dragging) return;
       velocity = e.clientX - lastX;
       lastX = e.clientX;
-      r.drag = startDrag + dx;
+      r.drag = startDrag + dx * DRAG_GAIN;
     };
     const onUp = () => {
       if (!down) return;
       down = false;
       if (r.dragging) {
-        r.drag += velocity * 6; // a touch of momentum on release...
+        r.drag += velocity * DRAG_GAIN * 8; // a flick carries on a little...
         r.coasting = true; // ...spent quickly, then hover is back
       }
       r.dragging = false;

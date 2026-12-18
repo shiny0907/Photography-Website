@@ -346,7 +346,8 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     };
 
     // Drag (mouse or touch). Grabbing catches the row where it is, even mid-glide.
-    // A press that doesn't move is a click: it glides to that photo.
+    // A press that doesn't move is a click: on a photo it glides there; on the empty
+    // space around the photos it closes photo mode.
     const onDown = (e) => {
       if (phase !== "open" || e.button !== 0) return;
       aimX = soft = cam.x;
@@ -377,7 +378,8 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       stageEl.classList.remove("is-dragging");
       if (!d.moved) {
         const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-flat]");
-        goTo(hit ? +hit.dataset.flat : d.startFlat);
+        if (hit) goTo(+hit.dataset.flat);
+        else close();
         return;
       }
       const a = d.trail[0];
