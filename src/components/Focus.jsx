@@ -34,8 +34,9 @@ const smoothstep = (a, b, t) => {
 };
 
 const AIR = 16; // px kept free between the photo you're on and the mini row
-// The widest photo takes at most 60% of the width (88% on phones), so neighbours still show
-const fillW = () => (innerWidth < 700 ? 0.88 : 0.6);
+// The widest photo takes at most 60% of the width (88% on phones, 78% on upright tablets),
+// so neighbours still show
+const fillW = () => (innerWidth < 700 ? 0.88 : innerHeight > innerWidth ? 0.78 : 0.6);
 const FADE = 0.6; // neighbours fade to 40%
 const DRIFT = 0.07; // ...and their pictures are 7% larger inside the frame, drifting as they pass
 const OPEN_MS = 1150;
@@ -85,6 +86,12 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     // would then be too wide)
     const maxRatio = Math.max(...ratio);
     const evenH = () => Math.min(stage().h - AIR, (fillW() * innerWidth) / maxRatio);
+    // The line every photo top sits on: just under the top bar, or lower when the photos
+    // are held back by the width (tall phone and tablet screens), so they sit centred.
+    const lineTop = () => {
+      const { top, h } = stage();
+      return top + Math.max(0, (h - AIR - evenH()) / 2);
+    };
     // The copy is built at photo-mode size, so photos are crisp there (camera zoom 1).
     // The page row is the same copy seen from further away: zoom 1/K.
     const K = evenH() / rowH;
@@ -169,10 +176,10 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
     const mainBox = main.getBoundingClientRect();
 
     const apply = () => {
-      const { cy: stageY, top, bottom } = stage();
+      const { cy: stageY, bottom } = stage();
       stageEl.style.clipPath = frame ? `inset(0 0 ${bottom * frame}px 0)` : "";
       // in photo mode every top edge sits on one line under the top bar, like the page row
-      if (phase === "open") cam.y = (stageY - top) / cam.s;
+      if (phase === "open") cam.y = (stageY - lineTop()) / cam.s;
       const tx = innerWidth / 2 - cam.s * cam.x;
       const ty = stageY - cam.s * cam.y;
       track.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${cam.s})`;
@@ -268,10 +275,10 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           even = e;
           frame = e;
           layout();
-          const { cy: stageY, top } = stage();
+          const { cy: stageY } = stage();
           cam.s = lerpZoom(s0, s1, e);
           const sx = lerp(from.x, innerWidth / 2, e);
-          const sy = lerp(from.y, top + (cam.s * height[gi]) / 2, e); // ends flush with the top line
+          const sy = lerp(from.y, lineTop() + (cam.s * height[gi]) / 2, e); // ends flush with the top line
           cam.x = cx(gi) - (sx - innerWidth / 2) / cam.s;
           cam.y = cy(gi) - (sy - stageY) / cam.s;
           if (!uiShown && t > 0.55) {

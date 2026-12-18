@@ -61,6 +61,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   The selected name is full size; the rest shrink and fade the further away they are.
   Click a name to turn the wheel to it.
 */
+const CAP = 0.17; // Bricolage capitals start this far (in em) below the top of their line
 const HOLD = 0.4; // share of each service's scroll where the wheel rests on it
 
 function ServiceWheel() {
@@ -99,8 +100,9 @@ function ServiceWheel() {
       const css = getComputedStyle(names.current);
       const fs = parseFloat(css.fontSize);
       const SMALL = parseFloat(css.getPropertyValue("--small")) || 0.4; // size of the names that aren't selected
-      // the wheel has its own band (styles.css sizes it); the selected name sits one small name down
-      const anchor = fs * (0.8 + SMALL);
+      // the selected name sits at the very top of the band, flush with the photo; the name
+      // before it turns up out of sight (the band clips it)
+      const anchor = fs * (0.5 - CAP); // the letters' tops, not the text box, meet the photo's top edge
       const near = fs * (0.75 + SMALL / 2); // centre of the selected name to its neighbours
       const step = fs * SMALL * 1.55; // between the small names
       items.current.forEach((node, k) => {
