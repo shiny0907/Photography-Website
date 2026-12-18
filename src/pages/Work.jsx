@@ -28,26 +28,46 @@ function shapeFor(photo, i) {
 }
 
 /*
-  Puzzle-piece entrance: each photo flies in from off screen, from one of eight directions
-  (sides and corners), slightly turned, and settles into its slot.
+  3D fly-in, like planes passing you: each photo starts right beside you, close to
+  the camera (huge, out towards the edge of the screen, banked a little), then flies
+  away into the distance, shrinking as it locks into its slot in the row.
 */
+const PERSPECTIVE = 1000; // px: distance from the eye to the page
 const DIRECTIONS = [
   [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0],
 ];
 function flyIn(el, delay, seed) {
-  const [sx, sy] = DIRECTIONS[(seed * 5 + 3) % DIRECTIONS.length]; // scrambled, but stable per photo
-  const dx = sx * innerWidth * (0.55 + ((seed * 7) % 5) * 0.08);
-  const dy = sy * innerHeight * (0.6 + ((seed * 3) % 4) * 0.1);
-  const turn = (((seed * 11) % 9) - 4) * 3; // -12deg .. 12deg
+  const r = el.getBoundingClientRect();
+  // which way the slot is from the middle of the screen (-1..1); it starts further out that way
+  const vx = clamp((r.left + r.width / 2 - innerWidth / 2) / (innerWidth / 2), -1.5, 1.5);
+  const vy = clamp((r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2), -1.5, 1.5);
+  // plus a scrambled side, so neighbours don't all arrive from the same spot
+  const [sx, sy] = DIRECTIONS[(seed * 5 + 3) % DIRECTIONS.length];
+  const x = (vx + sx) * 0.5 * innerWidth * 0.3;
+  const y = (vy + sy) * 0.5 * innerHeight * 0.3;
+  const z = 600 + ((seed * 37) % 5) * 45; // towards you: starts 2.5x to 5x its size
+  const bankY = -(sx || 1) * (10 + (seed % 3) * 5);
+  const bankX = sy * 8;
   el.classList.remove("is-waiting");
-  el.animate(
+  el.style.zIndex = 5;
+  const anim = el.animate(
     [
-      { transform: `translate(${dx}px, ${dy}px) rotate(${turn}deg) scale(1.15)`, opacity: 0 },
-      { opacity: 1, offset: 0.25 },
-      { transform: "none", opacity: 1 },
+      {
+        transform: `perspective(${PERSPECTIVE}px) translate3d(${x}px, ${y}px, ${z}px) rotateX(${bankX}deg) rotateY(${bankY}deg)`,
+        opacity: 0,
+      },
+      { opacity: 1, offset: 0.12 },
+      {
+        transform: `perspective(${PERSPECTIVE}px) translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg)`,
+        opacity: 1,
+      },
     ],
-    { duration: 1400, delay, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" }
+    { duration: 2000, delay, easing: "cubic-bezier(0.12, 0.7, 0.2, 1)", fill: "backwards" }
   );
+  anim.onfinish = () => {
+    el.style.zIndex = "";
+    anim.cancel(); // drop the leftover perspective so hover and dragging stay flat and crisp
+  };
 }
 
 /* Drives every row: scroll position -> sideways offset, plus drag, plus hover spacing */
