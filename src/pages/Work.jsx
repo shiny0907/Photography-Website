@@ -61,16 +61,18 @@ function useRowMotion(rowsRef) {
         if (!r) return;
         const rect = r.box.getBoundingClientRect();
         if (rect.bottom < -vh * 0.5 || rect.top > vh * 1.5) return; // far off screen
-        r.max = Math.max(0, r.track.scrollWidth - r.box.clientWidth);
+        // width of one full set of photos: the row is two identical sets back to back,
+        // so wrapping by this amount is seamless (measured only while nothing is hovered)
+        if (!r.hover && !r.hovered) r.loop = r.track.children[r.count].offsetLeft - r.track.children[0].offsetLeft;
         // 0 when the row first comes into view (or at the top of the page), 1 as it leaves
         const top = rect.top + scrollY;
         const start = Math.max(0, top - vh);
         const end = top + rect.height;
         const p = reduced ? 0 : clamp((scrollY - start) / (end - start), 0, 1);
-        // Scrolling only nudges the rows; dragging reaches the rest
-        const travel = Math.min(r.max, innerWidth * TRAVEL);
-        const base = i % 2 === 0 ? -p * travel : -(1 - p) * travel;
-        r.drag = clamp(r.drag, -r.max - base, -base); // never drag past either end
+        // Scrolling only nudges the rows (row 1 left, row 2 right...); dragging goes anywhere.
+        // The rows loop, so there is no end in either direction.
+        const travel = innerWidth * TRAVEL;
+        const base = (i % 2 === 0 ? -p : p) * travel;
         const target = base + r.drag + r.hover;
         if (!r.ready) {
           r.x = target;
@@ -78,7 +80,8 @@ function useRowMotion(rowsRef) {
         }
         r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : 0.07);
         if (Math.abs(target - r.x) < 0.05) r.x = target;
-        r.track.style.transform = `translate3d(${r.x.toFixed(2)}px, 0, 0)`;
+        const shown = r.loop > 0 ? (((r.x % r.loop) - r.loop) % r.loop) : r.x; // always within (-loop, 0]
+        r.track.style.transform = `translate3d(${shown.toFixed(2)}px, 0, 0)`;
       });
       frame = requestAnimationFrame(tick);
     };
@@ -105,10 +108,10 @@ function useArrival() {
       if (cancelled) return;
       cancelled = true;
       figures.forEach((fig, k) => {
-        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, k * TRAIL_MS, k));
+        const go = () => (reducedMotion() ? fig.classList.remove("is-waiting") : flyIn(fig, Number(fig.dataset.trail) * TRAIL_MS, Number(fig.dataset.trail)));
         const img = fig.querySelector("img");
         if (img.complete && img.naturalWidth) go();
-        else loads[k].then(() => (reducedMotion() ? go() : flyIn(fig, 0, k)));
+        else loads[k].then(() => (reducedMotion() ? go() : flyIn(fig, 0, Number(fig.dataset.trail))));
       });
     };
     Promise.all(loads).then(launch);
@@ -126,7 +129,7 @@ function Row({ place, index, register }) {
   const state = useRef(null);
 
   useEffect(() => {
-    const r = { box: box.current, track: track.current, x: 0, drag: 0, hover: 0, max: 0 };
+    const r = { box: box.current, track: track.current, x: 0, drag: 0, hover: 0, loop: 0, count: place.photos.length };
     state.current = r;
     register(index, r);
 
@@ -187,16 +190,21 @@ function Row({ place, index, register }) {
       el.removeEventListener("dragstart", noDrag);
       register(index, null);
     };
-  }, [index, register]);
+  }, [index, register, place.photos.length]);
 
   // Hover: the photo widens; shifting the row by half the growth pushes both neighbours out
   const enter = (e) => {
     const r = state.current;
     if (e.pointerType !== "mouse" || !r || r.dragging) return;
     r.hover = -(e.currentTarget.offsetWidth * HOVER_GROW) / 2;
+    r.hovered = true;
   };
   const leave = () => {
-    if (state.current) state.current.hover = 0;
+    const r = state.current;
+    if (!r) return;
+    r.hover = 0;
+    clearTimeout(r.settle);
+    r.settle = setTimeout(() => (r.hovered = false), 800); // let the shrink finish before re-measuring
   };
 
   return (
@@ -210,18 +218,28 @@ function Row({ place, index, register }) {
       </header>
       <div className="row" ref={box}>
         <div className="row__track" ref={track}>
-          {place.photos.map((p, i) => (
-            <figure
-              key={p.id}
-              className="row__item is-waiting"
-              style={shapeFor(p, i)}
-              data-photo={p.id}
-              onPointerEnter={enter}
-              onPointerLeave={leave}
-            >
-              <img src={p.thumb} alt={`${place.name}, photo ${i + 1}`} loading="eager" decoding="async" draggable="false" />
-            </figure>
-          ))}
+          {[0, 1].map((copy) =>
+            place.photos.map((p, i) => (
+              <figure
+                key={`${p.id}-${copy}`}
+                className="row__item is-waiting"
+                style={shapeFor(p, i)}
+                data-photo={p.id}
+                data-trail={index * place.photos.length + i}
+                aria-hidden={copy === 1 || undefined}
+                onPointerEnter={enter}
+                onPointerLeave={leave}
+              >
+                <img
+                  src={p.thumb}
+                  alt={copy === 0 ? `${place.name}, photo ${i + 1}` : ""}
+                  loading="eager"
+                  decoding="async"
+                  draggable="false"
+                />
+              </figure>
+            ))
+          )}
         </div>
       </div>
     </section>
