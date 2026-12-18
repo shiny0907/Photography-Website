@@ -260,12 +260,13 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         dur: reduced ? 0 : OPEN_MS,
         update(t) {
           const e = easeInOut(t);
-          // the page fades out first; only then does the copy change shape, so the two
-          // never show different layouts at the same time
+          // one motion: the zoom and the photos opening to full size (out of the row's
+          // parallax crop, to even heights) share the same ease-in-out, start to finish.
+          // (The real row is hidden, so the reshaping copy never doubles up with it.)
           bg.style.opacity = smoothstep(0.04, 0.5, t);
-          grow = lerp(grown, 1, smoothstep(0.5, 0.95, t));
-          even = smoothstep(0.5, 0.95, t);
-          frame = smoothstep(0.55, 1, t);
+          grow = lerp(grown, 1, e);
+          even = e;
+          frame = e;
           layout();
           const { cy: stageY, top } = stage();
           cam.s = lerpZoom(s0, s1, e);
@@ -333,8 +334,9 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
         dur: reduced ? 0 : CLOSE_MS,
         update(t) {
           const e = easeInOut(t);
-          frame = 1 - smoothstep(0, 0.35, t);
-          even = 1 - smoothstep(0, 0.4, t);
+          // the same single motion in reverse: back to the row's shapes as it zooms out
+          frame = 1 - e;
+          even = 1 - e;
           layout();
           pageAt.x = target.left - left[j] / K; // (photo j's place in the copy moves as it reshapes)
           const { cy: stageY } = stage();
