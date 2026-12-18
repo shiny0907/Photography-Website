@@ -20,7 +20,7 @@ const TALL = [0.92, 0.8, 1, 0.86];
 const WIDE = [0.6, 0.7, 0.54, 0.66, 0.58];
 
 // a hovered photo grows 25% (styles.css); its layout width, ignoring the arrival transforms
-const DRAG_GAIN = 1.5; // the row moves 1.5x as far as the hand: quicker through 15 photos, still in control
+const DRAG_GAIN = 1.3; // the row moves 1.3x as far as the hand: quicker through 15 photos, still in control
 const widthOf = (fig) => parseFloat(getComputedStyle(fig).width);
 const TRAVEL = 0.3; // how far scrolling slides a row: 30% of the screen width, gently
 const pad = (n) => String(n).padStart(2, "0");
