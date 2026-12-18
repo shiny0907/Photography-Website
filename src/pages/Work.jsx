@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { places } from "../data/work.js";
 import { RiseText } from "../components/Rise.jsx";
+import { ROW_SCALE, rowShift } from "../hooks/rowParallax.js";
 import Focus from "../components/Focus.jsx";
 
 /*
@@ -146,6 +147,21 @@ function useRowMotion(rowsRef) {
         const x = r.x + shift;
         const shown = r.loop > 0 ? (((x % r.loop) - r.loop) % r.loop) : x; // always within (-loop, 0]
         r.track.style.transform = `translate3d(${shown.toFixed(2)}px, 0, 0)`;
+
+        // parallax: each photo slides inside its frame as the frame crosses the screen
+        if (!reduced) { // (kept up to date even while hidden behind photo mode, for its landing)
+          const half = innerWidth / 2;
+          const origin = rect.left + r.track.offsetLeft + shown;
+          for (const fig of r.track.children) {
+            const w = fig.offsetWidth;
+            const left = origin + fig.offsetLeft;
+            if (left > innerWidth + 50 || left + w < -50) continue; // off screen
+            const t = rowShift(left + w / 2 - half, half, w);
+            if (Math.abs((fig._px ?? 99) - t) < 0.05) continue;
+            fig._px = t;
+            fig.firstElementChild.style.transform = `translate3d(${t.toFixed(2)}px, 0, 0) scale(${ROW_SCALE})`;
+          }
+        }
       });
       frame = requestAnimationFrame(tick);
     };

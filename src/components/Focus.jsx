@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getLenis } from "../hooks/useSmoothScroll.js";
+import { ROW_SCALE, rowShift } from "../hooks/rowParallax.js";
 
 /*
   Photo mode for the Work page. Clicking a photo flies the camera into its row:
@@ -483,9 +484,12 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
           item._op = op;
         }
         if (reduced) continue;
-        const sc = 1 + DRIFT * even * smoothstep(0.02, 0.6, dn);
-        // never more than the extra size, so the frame never shows an edge
-        const shift = -clamp(d / half, -1, 1) * ((sc - 1) / 2) * width[j];
+        // photo mode's own drift (never more than the extra size, so no edge shows)...
+        const fsc = 1 + DRIFT * smoothstep(0.02, 0.6, dn);
+        const fshift = -clamp(d / half, -1, 1) * ((fsc - 1) / 2) * width[j];
+        // ...blended from the page row's parallax, which is what the copy starts and ends as
+        const sc = lerp(ROW_SCALE, fsc, even);
+        const shift = lerp(rowShift(d, half, width[j]), fshift, even);
         const tf = `translate3d(${shift.toFixed(2)}px, 0, 0) scale(${sc.toFixed(4)})`;
         for (const img of item.children) img.style.transform = tf;
       }
