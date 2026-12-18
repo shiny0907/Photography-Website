@@ -19,7 +19,8 @@ import Focus from "../components/Focus.jsx";
 const TALL = [0.92, 0.8, 1, 0.86];
 const WIDE = [0.6, 0.7, 0.54, 0.66, 0.58];
 
-const HOVER_GROW = 0.25; // a hovered photo grows 25% (width and height)
+// a hovered photo grows 25% (styles.css); its layout width, ignoring the arrival transforms
+const widthOf = (fig) => parseFloat(getComputedStyle(fig).width);
 const TRAVEL = 0.3; // how far scrolling slides a row: 30% of the screen width, gently
 const pad = (n) => String(n).padStart(2, "0");
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -69,11 +70,13 @@ function useRowMotion(rowsRef) {
   useEffect(() => {
     const reduced = reducedMotion();
     let frame;
-    // Hover follows the mouse, but scrolling slides the rows under a cursor that is
-    // standing still. So the last cursor position is kept, and once a row comes to
-    // rest it checks which photo is under it now, without waiting for the mouse to move.
+    // Hover is live, like :hover: scrolling slides the rows under a cursor that may be
+    // standing still, so the last cursor position is kept and checked every frame the
+    // row or the page moves. It pauses only while dragging, during the short coast after
+    // a drag, while zoomed into a photo, and while the page scrolls fast.
     const pointer = { x: 0, y: 0, on: false };
-    let lastScroll = 0;
+    const fine = matchMedia("(hover: hover) and (pointer: fine)");
+    let lastY = scrollY;
     const onPointer = (e) => {
       if (e.pointerType !== "mouse") return;
       pointer.x = e.clientX;
@@ -83,27 +86,23 @@ function useRowMotion(rowsRef) {
     const onOut = (e) => {
       if (!e.relatedTarget) pointer.on = false; // left the window
     };
-    const onScroll = () => {
-      lastScroll = performance.now();
-      rowsRef.current.forEach((r) => r && (r.recheck = true));
-    };
     addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("pointerout", onOut);
-    addEventListener("scroll", onScroll, { passive: true });
     const underCursor = (r) => {
-      if (!pointer.on) return null;
       const el = document.elementFromPoint(pointer.x, pointer.y);
       return el && r.box.contains(el) ? el.closest(".row__item") : null;
     };
     const tick = () => {
       const vh = innerHeight;
+      const scrollSpeed = Math.abs(scrollY - lastY); // px this frame
+      lastY = scrollY;
       rowsRef.current.forEach((r, i) => {
         if (!r) return;
         const rect = r.box.getBoundingClientRect();
         if (rect.bottom < -vh * 0.5 || rect.top > vh * 1.5) return; // far off screen
         // width of one full set of photos: the row is two identical sets back to back,
-        // so wrapping by this amount is seamless (measured only while nothing is hovered)
-        if (!r.hover && !r.hovered) r.loop = r.track.children[r.count].offsetLeft - r.track.children[0].offsetLeft;
+        // so wrapping by this amount is seamless (measured only while nothing is grown)
+        if (!r.growing.size) r.loop = r.track.children[r.count].offsetLeft - r.track.children[0].offsetLeft;
         // 0 when the row first comes into view (or at the top of the page), 1 as it leaves
         const top = rect.top + scrollY;
         const start = Math.max(0, top - vh);
@@ -113,25 +112,38 @@ function useRowMotion(rowsRef) {
         // The rows loop, so there is no end in either direction.
         const travel = innerWidth * TRAVEL;
         const base = (i % 2 === 0 ? -p : p) * travel;
-        const target = base + r.drag + r.hover;
+        const target = base + r.drag;
         if (!r.ready) {
           r.x = target;
           r.ready = true;
         }
-        r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : 0.07);
+        const before = r.x;
+        // a released drag coasts briefly and settles fast; scrolling glides more gently
+        r.x += (target - r.x) * (r.dragging ? 0.4 : reduced ? 1 : r.coasting ? 0.2 : 0.07);
         if (Math.abs(target - r.x) < 0.05) r.x = target;
-        // after a drag, hover comes back only once the row has stopped gliding
-        const still = !r.dragging && !r.focus && Math.abs(target - r.x) < 0.5;
-        if (r.locked && still) {
-          r.locked = false;
-          r.recheck = true;
-        }
-        // at rest after a scroll or a drag: hover whatever is under the cursor now
-        if (r.recheck && still && !r.locked && performance.now() - lastScroll > 120) {
+        if (r.coasting && Math.abs(target - r.x) < 8) r.coasting = false; // landing: hover may start
+
+        // hover the photo under the cursor (no mouse movement needed)
+        r.hoverOK = fine.matches && !r.dragging && !r.coasting && !r.focus && scrollSpeed < 4;
+        if (r.wasFocus && !r.focus) r.recheck = true; // just came back from photo mode
+        r.wasFocus = r.focus;
+        if (pointer.on && !r.dragging && !r.focus && (scrollSpeed > 0 || r.x !== before || r.recheck)) {
           r.recheck = false;
-          if (matchMedia("(pointer: fine)").matches) r.setHover(underCursor(r));
+          const under = underCursor(r);
+          if (r.hoverOK) r.setHover(under);
+          else if (under !== r.hoverEl) r.setHover(null); // moving too fast: only let go
         }
-        const shown = r.loop > 0 ? (((r.x % r.loop) - r.loop) % r.loop) : r.x; // always within (-loop, 0]
+
+        // keep a growing photo centred: shift the row by half of what it has grown so far,
+        // read from its real width, so the neighbours part exactly as fast as it grows
+        let shift = 0;
+        for (const [fig, w0] of r.growing) {
+          const grown = widthOf(fig) - w0;
+          if (fig !== r.hoverEl && grown < 0.25) r.growing.delete(fig);
+          else shift -= grown / 2;
+        }
+        const x = r.x + shift;
+        const shown = r.loop > 0 ? (((x % r.loop) - r.loop) % r.loop) : x; // always within (-loop, 0]
         r.track.style.transform = `translate3d(${shown.toFixed(2)}px, 0, 0)`;
       });
       frame = requestAnimationFrame(tick);
@@ -141,7 +153,6 @@ function useRowMotion(rowsRef) {
       cancelAnimationFrame(frame);
       removeEventListener("pointermove", onPointer);
       document.removeEventListener("pointerout", onOut);
-      removeEventListener("scroll", onScroll);
     };
   }, [rowsRef]);
 }
@@ -218,23 +229,20 @@ function Row({ place, index, register, onOpen }) {
   const state = useRef(null);
 
   useEffect(() => {
-    const r = { box: box.current, track: track.current, x: 0, drag: 0, hover: 0, loop: 0, count: place.photos.length };
+    const r = { box: box.current, track: track.current, x: 0, drag: 0, loop: 0, count: place.photos.length, growing: new Map() };
     state.current = r;
 
-    // Hover: the photo grows; shifting the row by half the growth pushes both neighbours out.
-    // Driven from here (not CSS :hover) so it can be switched off while dragging.
+    // Hover: the photo grows and the row shifts by half its growth (see the tick), so it
+    // stays centred and pushes both neighbours out. Driven from here, not CSS :hover, so it
+    // can be switched off while dragging. growing: each photo still bigger than normal,
+    // with its normal width, until it has shrunk back.
     r.setHover = (fig) => {
       if (r.hoverEl === fig) return;
       if (r.hoverEl) r.hoverEl.classList.remove("is-hovered");
       r.hoverEl = fig;
-      clearTimeout(r.settle);
       if (fig) {
-        r.hover = -(fig.offsetWidth * HOVER_GROW) / 2; // measured before it grows
+        if (!r.growing.has(fig)) r.growing.set(fig, widthOf(fig)); // measured before it grows
         fig.classList.add("is-hovered");
-        r.hovered = true;
-      } else {
-        r.hover = 0;
-        r.settle = setTimeout(() => (r.hovered = false), 800); // let the shrink finish before re-measuring
       }
     };
     register(index, r);
@@ -257,12 +265,12 @@ function Row({ place, index, register, onOpen }) {
     };
     const onMove = (e) => {
       if (!down) {
-        if (e.pointerType === "mouse" && !r.locked) r.setHover(e.target.closest(".row__item"));
+        if (e.pointerType === "mouse" && r.hoverOK) r.setHover(e.target.closest(".row__item"));
         return;
       }
       const dx = e.clientX - startX;
       if (!r.dragging && Math.abs(dx) > 5) {
-        r.dragging = r.moved = r.locked = true; // no hover until the row comes to rest
+        r.dragging = r.moved = true; // no hover while dragging
         r.setHover(null);
         el.classList.add("is-dragging");
         try {
@@ -279,7 +287,10 @@ function Row({ place, index, register, onOpen }) {
     const onUp = () => {
       if (!down) return;
       down = false;
-      if (r.dragging) r.drag += velocity * 12; // a little momentum on release
+      if (r.dragging) {
+        r.drag += velocity * 6; // a touch of momentum on release...
+        r.coasting = true; // ...spent quickly, then hover is back
+      }
       r.dragging = false;
       el.classList.remove("is-dragging");
     };
@@ -300,7 +311,6 @@ function Row({ place, index, register, onOpen }) {
       el.removeEventListener("pointercancel", onUp);
       el.removeEventListener("pointerleave", onLeave);
       el.removeEventListener("dragstart", noDrag);
-      clearTimeout(r.settle);
       register(index, null);
     };
   }, [index, register, place.photos.length]);
@@ -372,7 +382,7 @@ export default function Work() {
   const openPhoto = useCallback((rowIndex, index, fig) => {
     const r = rows.current[rowIndex];
     if (!r || r.focus) return;
-    r.focus = r.locked = true; // the row holds still (no hover) while it is zoomed into
+    r.focus = true; // the row holds still (no hover) while it is zoomed into
     setFocus({ rowIndex, index, fig, rect: fig.getBoundingClientRect() });
   }, []);
   const closePhoto = useCallback(() => setFocus(null), []);
