@@ -98,13 +98,18 @@ function ServiceWheel() {
       const css = getComputedStyle(names.current);
       const fs = parseFloat(css.fontSize);
       const SMALL = parseFloat(css.getPropertyValue("--small")) || 0.4; // size of the names that aren't selected
+      // the selected name lines up with the top of the paragraph beside it (stacked on phones: a third down)
+      const box = names.current.getBoundingClientRect();
+      const copy = section.current.querySelector(".wheel__copy");
+      const side = copy && copy.getBoundingClientRect().left > box.right;
+      const anchor = side ? copy.getBoundingClientRect().top - box.top + fs * 0.5 : box.height * 0.36;
       const near = fs * (0.75 + SMALL / 2); // centre of the selected name to its neighbours
       const step = fs * SMALL * 1.55; // between the small names
       items.current.forEach((node, k) => {
         if (!node) return;
         const d = k - p;
         const a = Math.abs(d);
-        const y = Math.sign(d) * (near * Math.min(a, 1) + step * Math.max(a - 1, 0));
+        const y = anchor + Math.sign(d) * (near * Math.min(a, 1) + step * Math.max(a - 1, 0));
         const scale = 1 - (1 - SMALL) * Math.min(a, 1);
         // one faded name above the selected one, three below
         const fade = d < 0 ? clamp(1.7 - a, 0, 1) : clamp(3.7 - a, 0, 1);
@@ -157,7 +162,6 @@ function ServiceWheel() {
           <div className="wheel__top">
             <div className="wheel__meta">
               <span>{pad(active + 1)} <span className="dim">/ {pad(N)}</span></span>
-              <span>Quote <span className="dim">on request</span></span>
             </div>
             <div key={active} className="wheel__copy">
               <RiseText className="body-copy">{s.text}</RiseText>

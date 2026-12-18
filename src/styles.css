@@ -1016,7 +1016,7 @@ html.page-leaving #page { opacity: 0; }
 .wheel__item {
   position: absolute;
   left: 0;
-  top: 42%;
+  top: 0; /* Services.jsx places each name */
   margin-top: -0.5em;
   transform-origin: 0 50%;
   will-change: transform, opacity;
@@ -1132,7 +1132,6 @@ html.page-leaving #page { opacity: 0; }
     padding-top: calc(var(--nav-h) * 0.75);
   }
   .wheel__names { --small: 0.55; }
-  .wheel__item { top: 36%; }
   .wheel__top { gap: 1.1rem; }
   .wheel__photo { aspect-ratio: 16 / 9; }
   .faq > :first-child { position: static; }
