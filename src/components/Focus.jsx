@@ -601,6 +601,11 @@ export default function Focus({ place, placeIndex, sizes, row, start, onClose })
       aria-modal="true"
       aria-label={`${place.name}, photo ${current + 1} of ${n}`}
       data-lenis-prevent
+      onClick={(e) => {
+        // all the white space closes: outside the stage too (around and between the mini
+        // row's thumbnails, the top bar). The stage handles its own clicks; buttons keep theirs.
+        if (!e.target.closest("button, .focus__stage")) api.current?.close();
+      }}
     >
       <div className="focus__bg" ref={bgRef} />
       <div className="focus__stage" ref={stageRef}>

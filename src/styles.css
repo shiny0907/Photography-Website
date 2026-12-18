@@ -825,6 +825,7 @@ html.page-leaving #page { opacity: 0; }
   inset: 0;
   background: var(--bg);
   opacity: 0;
+  cursor: zoom-out; /* the white space outside the stage (top bar, mini row strip) closes too */
 }
 .focus__stage {
   position: absolute;
@@ -871,7 +872,6 @@ html.page-leaving #page { opacity: 0; }
 }
 .focus.has-ui .focus__ui { opacity: 1; }
 .focus.has-ui .focus__ui button { pointer-events: auto; }
-.focus.has-ui .focus__mini { pointer-events: auto; } /* a near miss between thumbnails doesn't close */
 
 .focus__top {
   position: absolute;
