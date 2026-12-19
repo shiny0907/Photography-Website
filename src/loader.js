@@ -141,7 +141,32 @@ function runCounter(el) {
   };
 }
 
+/*
+  No scrolling while the screen is up. The wheel, touch and keys are stopped before
+  anything else hears them (smooth scrolling included), so the page sits still behind
+  it and its scrollbar doesn't jump away and back.
+*/
+const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
+const swallow = (e) => {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+};
+const swallowKey = (e) => {
+  if (SCROLL_KEYS.has(e.key) && !e.target.closest?.("input, textarea, [contenteditable]")) swallow(e);
+};
+let locked = false;
+function lockScroll(on) {
+  if (on === locked) return;
+  locked = on;
+  const opts = { capture: true, passive: false };
+  const m = on ? addEventListener : removeEventListener;
+  m("wheel", swallow, opts);
+  m("touchmove", swallow, opts);
+  m("keydown", swallowKey, opts);
+}
+
 function lift(el) {
+  lockScroll(false);
   el.classList.add("is-lifting");
   clearTimeout(lift.timer);
   lift.timer = setTimeout(() => el.classList.add("is-gone"), LIFT_MS);
@@ -149,6 +174,7 @@ function lift(el) {
 
 /* Brings the screen straight back (no transition) */
 function cover(el) {
+  lockScroll(true);
   clearTimeout(lift.timer);
   el.style.transition = "none";
   el.classList.remove("is-lifting", "is-gone");
@@ -167,6 +193,7 @@ function whenDisplayFont(el) {
 export function liftLoader() {
   const el = loader();
   if (!el) return markReady();
+  lockScroll(true);
   whenDisplayFont(el);
   const counter = runCounter(el);
   counter.show();

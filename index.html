@@ -17,6 +17,7 @@
          a counter bottom right, and the asterisk turning in the middle as it counts. */
       #loader { position: fixed; inset: 0; z-index: 1000; background: #fff;
         clip-path: inset(0); transition: clip-path 0.9s cubic-bezier(0.62, 0.05, 0.01, 0.99); }
+      #loader { touch-action: none; overscroll-behavior: none; }
       #loader.is-lifting { clip-path: inset(0 0 100% 0); }
       #loader.is-gone { display: none; }
       .loader__count { position: absolute; right: clamp(1.25rem, 3.5vw, 3.5rem); bottom: clamp(1.25rem, 3.5vw, 3.5rem);
