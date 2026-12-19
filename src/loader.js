@@ -158,6 +158,7 @@ let locked = false;
 function lockScroll(on) {
   if (on === locked) return;
   locked = on;
+  document.documentElement.classList.toggle("is-loading", on);
   const opts = { capture: true, passive: false };
   const m = on ? addEventListener : removeEventListener;
   m("wheel", swallow, opts);
@@ -192,7 +193,10 @@ function whenDisplayFont(el) {
 /* First visit: the screen is already up from index.html */
 export function liftLoader() {
   const el = loader();
-  if (!el) return markReady();
+  if (!el) {
+    document.documentElement.classList.remove("is-loading");
+    return markReady();
+  }
   lockScroll(true);
   whenDisplayFont(el);
   const counter = runCounter(el);
