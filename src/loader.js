@@ -1,7 +1,7 @@
 /*
   The loading screen. Its markup and styles live in index.html, so it covers the page from
-  the very first frame: a big counter bottom left (000 to 100) and the asterisk bottom right,
-  climbing the right edge and turning as the count goes up. At 100 the screen lifts off.
+  the very first frame: a big counter bottom right (000 to 100) and the asterisk in the middle,
+  turning clockwise as the count goes up. At 100 the screen lifts off, taking both with it.
   On the first visit it always plays (at least INTRO_MS). It waits for the photos on the
   first screen (and the fonts) too, so no one ever sees an
   empty photo slot.
@@ -62,7 +62,6 @@ function firstScreenIn(progress = () => {}) {
   );
 }
 
-const lerp = (a, b, t) => a + (b - a) * t;
 const ROLL = { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
 /* The digits: each column rolls, the new digit rising in from below as the old one leaves upward */
@@ -94,65 +93,21 @@ function makeDigits(count) {
 }
 
 /*
-  Where the asterisk at the end of LOREN PIERCE sits once the name has risen into place
-  (its rise hasn't played yet, so its offset is taken off while measuring). null when
-  this page has no name on its first screen.
-*/
-function nameStar() {
-  const star = document.querySelector(".hero__star");
-  if (!star) return null;
-  const fit = star.closest(".fit") || star.parentElement;
-  const { transform, transition } = fit.style;
-  fit.style.transition = "none";
-  fit.style.transform = "none";
-  const r = star.getBoundingClientRect();
-  fit.style.transform = transform;
-  void fit.offsetWidth;
-  fit.style.transition = transition;
-  if (!r.width || r.bottom < 0 || r.top > innerHeight) return null;
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, size: r.width };
-}
-
-/*
-  The counter and the climbing asterisk. The count creeps up on its own while waiting
+  The counter and the turning asterisk. The count creeps up on its own while waiting
   (so it never looks stuck), runs ahead as photos arrive, and only reaches 100 once
-  everything is in. The asterisk climbs the right edge with it, turning clockwise, and
-  at 100 lands on the asterisk at the end of the name (or the top right corner), two
-  full turns later so its arms line up.
+  everything is in. The asterisk turns clockwise in the middle the whole time (a CSS animation in index.html).
 */
 function runCounter(el) {
   const count = el.querySelector(".loader__count");
-  const star = document.getElementById("loader-star");
   const digits = makeDigits(count);
   digits.reset();
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let shown = 0;
   let share = 0;
   let finished = false;
   let frame;
   let onDone;
   let lastDigits = 0;
-  let target = null;
-  let n = 0;
   let t0 = null;
-
-  const place = (p) => {
-    if (!star) return;
-    const c = count.getBoundingClientRect();
-    const fs = parseFloat(getComputedStyle(count).fontSize);
-    // look for the name's asterisk now and then: the name re-sizes itself as its font loads
-    if (n++ % 12 === 0 || p >= 1) target = nameStar();
-    // one size the whole way: the size of the asterisk it lands on
-    const size = target ? target.size : fs * 0.5;
-    const edge = c.left; // the page's side spacing
-    const from = { x: innerWidth - edge - size / 2, y: c.bottom - size / 2 };
-    const to = target || { x: from.x, y: edge + size / 2 };
-    const x = lerp(from.x, to.x, p);
-    const y = lerp(from.y, to.y, p);
-    const k = size / 100;
-    const turn = reduced ? 0 : p * 720;
-    star.style.transform = `translate3d(${(x - 50).toFixed(2)}px, ${(y - 50).toFixed(2)}px, 0) scale(${k.toFixed(4)}) rotate(${turn.toFixed(2)}deg)`;
-  };
 
   const tick = (now) => {
     // creep toward 92 while waiting (a few points a second, so it never sits still),
@@ -166,20 +121,16 @@ function runCounter(el) {
       digits(Math.floor(shown));
       lastDigits = now;
     }
-    place(shown / 100);
     if (done) return setTimeout(onDone, 220);
     frame = requestAnimationFrame(tick);
   };
 
   digits(0);
-  star?.classList.remove("is-gone");
-  place(0);
   frame = requestAnimationFrame(tick);
   return {
     progress: (v) => (share = v),
     show: () => {
       el.classList.add("is-counting");
-      star?.classList.add("is-counting");
     },
     finish: () =>
       new Promise((r) => {
@@ -187,32 +138,7 @@ function runCounter(el) {
         onDone = r;
       }),
     stop: () => cancelAnimationFrame(frame),
-    landedOnName: () => !!target,
   };
-}
-
-/*
-  After the lift: if the asterisk landed on the name, it stays put until the name has
-  risen in around it, then hands over to the real one (or sooner, once you scroll).
-  Otherwise it just fades.
-*/
-const HANDOVER_MS = 1700;
-function settleStar(onName) {
-  const star = document.getElementById("loader-star");
-  if (!star) return;
-  const hand = () => {
-    document.documentElement.classList.remove("star-standin");
-    star.classList.remove("is-counting");
-    star.classList.add("is-gone");
-    removeEventListener("scroll", hand);
-  };
-  if (!onName) {
-    star.classList.remove("is-counting");
-    return setTimeout(() => star.classList.add("is-gone"), 300);
-  }
-  document.documentElement.classList.add("star-standin");
-  addEventListener("scroll", hand, { passive: true, once: true });
-  setTimeout(hand, HANDOVER_MS);
 }
 
 function lift(el) {
@@ -248,8 +174,6 @@ export function liftLoader() {
   const intro = new Promise((r) => setTimeout(r, INTRO_MS));
   Promise.all([firstScreenIn(counter.progress), intro]).then(async () => {
     await counter.finish();
-    if (counter.landedOnName()) document.documentElement.classList.add("star-standin");
-    settleStar(counter.landedOnName());
     lift(el);
     markReady();
   });
@@ -273,8 +197,6 @@ export function holdNewPage(reveal) {
     clearTimeout(slow);
     if (counter) {
       await counter.finish();
-      if (counter.landedOnName()) document.documentElement.classList.add("star-standin");
-      settleStar(counter.landedOnName());
     }
     reveal();
     if (counter) lift(el);
