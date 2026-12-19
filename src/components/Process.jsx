@@ -3,6 +3,8 @@ import { Caption, Dim, SectionHead } from "./Bits.jsx";
 import { useReveal } from "../hooks/useReveal.js";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
+import { srcSetOf } from "../data/sizes.js";
+import { usePageReady } from "../hooks/usePageReady.js";
 
 const steps = [
   {
@@ -71,6 +73,7 @@ function usePanoramaTurns(count) {
 function Panorama({ slides }) {
   const wipe = useReveal();
   const { box, armed, current, prev } = usePanoramaTurns(slides.length);
+  const go = usePageReady(); // below the first screen: waits for its photos
   const slide = slides[current];
   const pad = (n) => String(n).padStart(2, "0");
 
@@ -81,7 +84,9 @@ function Panorama({ slides }) {
           {slides.map((p, i) => (
             <img
               key={p.src}
-              src={p.src}
+              src={go ? p.src : undefined}
+              srcSet={go ? srcSetOf(p.src) : undefined}
+              sizes="(max-width: 900px) 100vw, 75vw"
               alt={i === current ? p.alt : ""}
               aria-hidden={i !== current}
               loading={i === 0 || armed ? "eager" : "lazy"}

@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { useReveal } from "../hooks/useReveal.js";
 import { Pop, RiseText } from "./Rise.jsx";
+import { srcSetOf } from "../data/sizes.js";
+import { usePageReady } from "../hooks/usePageReady.js";
 
 /* The asterisk. Rotates with scroll via [data-spin]. */
 export function Star({ className = "" }) {
@@ -30,9 +32,11 @@ export function StarShape({ fill = "currentColor" }) {
 
 /* Image slot: an empty placeholder until it gets a src. Wipes up into view. */
 /* The wipe only plays once the photo has actually arrived, so an empty box never shows */
-export function Media({ photo, variant, className = "", delay = 0, eager = false }) {
+export function Media({ photo, variant, className = "", delay = 0, eager = false, sizes = "(max-width: 900px) 100vw, 50vw" }) {
   const { ref, className: state, style } = useReveal({ delay });
   const [loaded, setLoaded] = useState(!photo?.src);
+  // these photos sit below the first screen: they start once its photos are in
+  const go = usePageReady();
   const imgRef = useCallback((img) => {
     if (img?.complete && img.naturalWidth) setLoaded(true);
   }, []);
@@ -45,7 +49,9 @@ export function Media({ photo, variant, className = "", delay = 0, eager = false
       {photo?.src && (
         <img
           ref={imgRef}
-          src={photo.src}
+          src={go ? photo.src : undefined}
+          srcSet={go ? srcSetOf(photo.src) : undefined}
+          sizes={sizes}
           alt={photo.alt || ""}
           loading={eager ? "eager" : "lazy"}
           decoding="async"

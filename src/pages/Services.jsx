@@ -3,6 +3,7 @@ import { Dim, SectionHead } from "../components/Bits.jsx";
 import { Pop, RiseText } from "../components/Rise.jsx";
 import { getLenis } from "../hooks/useSmoothScroll.js";
 import { photos } from "../data/photos.js";
+import { srcSetOf } from "../data/sizes.js";
 
 /*
   The Services page: four kinds of work Loren takes on, each quoted on request.
@@ -182,6 +183,8 @@ function ServiceWheel() {
               <img
                 key={ph.src}
                 src={ph.src}
+                srcSet={srcSetOf(ph.src)}
+                sizes="(max-width: 900px) 100vw, 50vw"
                 alt={i === active ? ph.alt : ""}
                 aria-hidden={i !== active}
                 decoding="async"

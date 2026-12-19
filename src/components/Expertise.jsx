@@ -2,21 +2,32 @@ import { useEffect, useRef, useState } from "react";
 import { Caption, Dim, Media, SectionHead } from "./Bits.jsx";
 import { RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
+import { srcSetOf } from "../data/sizes.js";
+import { whenPageReady } from "../loader.js";
+
+const SIZES = "(max-width: 900px) 85vw, 45vw"; // how wide a strip photo shows
 
 const topics = Object.keys(photos.expertise); // Streets, Architecture, Nature
 
-/* Download + decode the first photos of a topic; resolves when they can paint instantly */
+/*
+  Download + decode the first photos of a topic; resolves when they can paint instantly.
+  Waits for the first screen's photos, and picks the same file the strip will (srcset).
+*/
 const cache = new Map();
 const loadTopic = (t) => {
   if (!cache.has(t)) {
     cache.set(
       t,
-      Promise.all(
-        photos.expertise[t].slice(0, 2).map((p) => {
-          const img = new Image();
-          img.src = p.src;
-          return img.decode().catch(() => {});
-        })
+      whenPageReady().then(() =>
+        Promise.all(
+          photos.expertise[t].slice(0, 2).map((p) => {
+            const img = new Image();
+            img.sizes = SIZES;
+            img.srcset = srcSetOf(p.src) || "";
+            img.src = p.src;
+            return img.decode().catch(() => {});
+          })
+        )
       )
     );
   }
@@ -133,7 +144,7 @@ function Strip({ shots, onActive, api }) {
   return (
     <div className="expertise__strip" ref={row}>
       {shots.map((p, i) => (
-        <Media key={p.src} photo={p} variant="landscape" delay={Math.min(i, 2) * 0.12} eager />
+        <Media key={p.src} photo={p} variant="landscape" delay={Math.min(i, 2) * 0.12} eager sizes={SIZES} />
       ))}
     </div>
   );

@@ -12,8 +12,38 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      /* Loading screen (src/loader.js runs it). Inline, so it shows before anything else:
+         a counter bottom left, and the asterisk climbing the right edge as it counts. */
+      #loader { position: fixed; inset: 0; z-index: 1000; background: #fff;
+        clip-path: inset(0); transition: clip-path 0.9s cubic-bezier(0.62, 0.05, 0.01, 0.99); }
+      #loader.is-lifting { clip-path: inset(0 0 100% 0); }
+      #loader.is-gone { display: none; }
+      .loader__count { position: absolute; left: clamp(1.25rem, 3.5vw, 3.5rem); bottom: clamp(1.25rem, 3.5vw, 3.5rem);
+        display: flex; color: #111; font-family: "Bricolage Grotesque", sans-serif; font-stretch: 80%; font-weight: 800;
+        font-size: clamp(5rem, min(30vw, 26vh), 15rem); line-height: 1; letter-spacing: -0.02em;
+        opacity: 0; transition: opacity 0.3s; }
+      #loader.has-font.is-counting .loader__count { opacity: 1; }
+      #loader.is-lifting .loader__count { transition: none; }
+      /* one column per digit: the new digit rises in from below as the old one leaves upward */
+      /* each column is exactly as tall as the capitals (they start 0.17em into a line), so a
+         digit on its way in or out never peeks past the edge */
+      .loader__digit { position: relative; overflow: hidden; height: 0.71em; }
+      .loader__digit::before { content: "0"; visibility: hidden; display: block; line-height: 0.71; }
+      .loader__digit span { position: absolute; left: 0; right: 0; top: -0.17em; line-height: 1; text-align: center; }
+      #loader-star { position: fixed; left: 0; top: 0; width: 100px; height: 100px; z-index: 1001; color: #111;
+        pointer-events: none; transform-origin: 50% 50%; opacity: 0; transition: opacity 0.3s; will-change: transform; }
+      #loader-star.is-counting { opacity: 1; }
+      #loader-star.is-gone { display: none; }
+      /* while the climbing asterisk stands in for the one at the end of the name */
+      html.star-standin .hero__star { visibility: hidden; }
+    </style>
   </head>
   <body>
+    <div id="loader" aria-hidden="true">
+      <div class="loader__count"><span class="loader__digit"></span><span class="loader__digit"></span><span class="loader__digit"></span></div>
+    </div>
+    <svg id="loader-star" viewBox="0 0 100 100" overflow="visible" aria-hidden="true"><g fill="currentColor"><path d="M40 50 L36 0 H64 L60 50 Z" /><path d="M40 50 L36 0 H64 L60 50 Z" transform="rotate(60 50 50)" /><path d="M40 50 L36 0 H64 L60 50 Z" transform="rotate(120 50 50)" /><path d="M40 50 L36 0 H64 L60 50 Z" transform="rotate(180 50 50)" /><path d="M40 50 L36 0 H64 L60 50 Z" transform="rotate(240 50 50)" /><path d="M40 50 L36 0 H64 L60 50 Z" transform="rotate(300 50 50)" /></g></svg>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

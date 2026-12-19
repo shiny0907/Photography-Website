@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { whenPageReady } from "../loader.js";
 
 /*
   Scroll reveal, ported from the Mindset2Learn site.
@@ -12,12 +13,8 @@ import { useEffect, useRef, useState } from "react";
 const LINE_STAGGER = 0.07;
 const FAST_LINE_STAGGER = 0.025;
 
-let fontsReady;
-const whenFontsReady = () =>
-  (fontsReady ??= Promise.race([
-    document.fonts ? document.fonts.ready : Promise.resolve(),
-    new Promise((r) => setTimeout(r, 1500)),
-  ]));
+// Reveals start once the page is ready: the loading screen lifting (it waits for the fonts too)
+const whenFontsReady = () => whenPageReady();
 
 /* Words on the same line share that line's delay, so each line moves as one */
 function setLineDelays(el, stagger) {

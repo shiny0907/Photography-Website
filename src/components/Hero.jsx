@@ -4,6 +4,10 @@ import { useCursorShuffle } from "../hooks/useCursorShuffle.js";
 import { Star } from "./Bits.jsx";
 import { Pop, RiseText } from "./Rise.jsx";
 import { photos } from "../data/photos.js";
+import { fileFor } from "../data/sizes.js";
+
+// Roughly how wide the hero photo shows: the full width on phones, under half on desktop
+const heroWidth = () => (innerWidth <= 900 ? innerWidth : innerWidth * 0.45);
 
 /* The hero photo: wipes in on load, then flips to a random trip photo as the cursor moves */
 function HeroPhoto() {
@@ -12,7 +16,7 @@ function HeroPhoto() {
 
   return (
     <div ref={wipe.ref} className={`media media--hero wipe ${wipe.className}`} style={wipe.style}>
-      <img ref={imgRef} src={photos.hero.src} alt={photos.hero.alt} />
+      <img ref={imgRef} src={fileFor(photos.hero.src, heroWidth())} alt={photos.hero.alt} fetchPriority="high" />
     </div>
   );
 }

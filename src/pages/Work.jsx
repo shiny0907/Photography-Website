@@ -373,7 +373,7 @@ function Row({ place, index, register, onOpen }) {
                 <img
                   src={p.thumb}
                   alt={copy === 0 ? `${place.name}, photo ${i + 1}` : ""}
-                  loading="eager"
+                  loading={index < 2 ? "eager" : "lazy"} // the first two rows now, the rest as they come near
                   decoding="async"
                   draggable="false"
                 />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getLenis } from "./hooks/useSmoothScroll.js";
+import { holdNewPage } from "./loader.js";
 
 /*
   A tiny router (Home, Work and Services) with real URLs:
@@ -54,14 +55,15 @@ export function navigate(href) {
     return;
   }
 
-  // Different page: fade the current one out, swap, start at the top (or at the #section)
+  // Different page: fade the current one out, swap, start at the top (or at the #section).
+  // The new page stays hidden until the photos on its first screen are in (loader.js).
   document.documentElement.classList.add("page-leaving");
   setTimeout(() => {
     history.pushState(null, "", url);
+    holdNewPage(() => document.documentElement.classList.remove("page-leaving"));
     dispatchEvent(new Event("site:navigate"));
     requestAnimationFrame(() => {
       scrollToTarget(url.hash, { immediate: true });
-      document.documentElement.classList.remove("page-leaving");
       if (url.hash) requestAnimationFrame(() => scrollToTarget(url.hash, { immediate: true }));
     });
   }, LEAVE_MS);

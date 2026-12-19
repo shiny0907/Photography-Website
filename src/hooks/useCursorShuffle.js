@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { fileFor } from "../data/sizes.js";
+import { whenPageReady } from "../loader.js";
 
 /*
   Swaps an <img> to a random photo from `pool` as the cursor moves.
@@ -21,12 +23,15 @@ export function useCursorShuffle(pool) {
     if (!img || pool.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+    // the light copies on phones, full files on big screens (whichever suits the photo's size)
+    const files = pool.map((src) => fileFor(src, img.clientWidth || innerWidth));
     const ready = []; // photos that are downloaded and decoded
     let cancelled = false;
 
     // Preload quietly after the page has settled, one at a time
     const preload = async () => {
-      for (const src of pool) {
+      await whenPageReady(); // the first screen gets the connection first
+      for (const src of files) {
         if (cancelled) return;
         const pic = new Image();
         pic.src = src;
