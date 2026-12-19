@@ -2,7 +2,8 @@
   The loading screen. Its markup and styles live in index.html, so it covers the page from
   the very first frame: a big counter bottom left (000 to 100) and the asterisk bottom right,
   climbing the right edge and turning as the count goes up. At 100 the screen lifts off.
-  It waits for the photos on the first screen (and the fonts), so no one ever sees an
+  On the first visit it always plays (at least INTRO_MS). It waits for the photos on the
+  first screen (and the fonts) too, so no one ever sees an
   empty photo slot.
 
   Every page change waits the same way (router.js): the new page stays hidden until its
@@ -13,7 +14,7 @@
 */
 const MAX_WAIT_MS = 8000; // never hold a page longer than this, even on a very slow line
 const SHOW_AFTER_MS = 250; // on a page change, only bring the screen back if it's not quick
-const QUICK_MS = 300; // done sooner than this on the first visit: lift without counting
+const INTRO_MS = 1800; // on the first visit the count always plays at least this long
 const LIFT_MS = 900;
 
 // First visit: the page isn't ready until the screen lifts (set before React renders)
@@ -156,7 +157,7 @@ function runCounter(el) {
     // creep toward 92 while waiting (a few points a second, so it never sits still),
     // jumping ahead with every photo that lands
     t0 ??= now;
-    const goal = finished ? 100 : Math.min(92, 18 + share * 60 + Math.min(30, ((now - t0) / 1000) * 4));
+    const goal = finished ? 100 : Math.min(92, 18 + share * 40 + Math.min(34, ((now - t0) / 1000) * 16));
     shown += (goal - shown) * (finished ? 0.12 : 0.03);
     const done = finished && shown > 99.6;
     if (done) shown = 100;
@@ -241,21 +242,13 @@ export function liftLoader() {
   if (!el) return markReady();
   whenDisplayFont(el);
   const counter = runCounter(el);
-  let quick = true;
-  const showing = setTimeout(() => {
-    quick = false;
-    counter.show();
-  }, QUICK_MS);
-  firstScreenIn(counter.progress).then(async () => {
-    clearTimeout(showing);
-    if (quick) {
-      counter.stop(); // done before there was anything to count
-      settleStar(false);
-    } else {
-      await counter.finish();
-      if (counter.landedOnName()) document.documentElement.classList.add("star-standin");
-      settleStar(counter.landedOnName());
-    }
+  counter.show();
+  // the intro: it always counts all the way, however fast the photos come in
+  const intro = new Promise((r) => setTimeout(r, INTRO_MS));
+  Promise.all([firstScreenIn(counter.progress), intro]).then(async () => {
+    await counter.finish();
+    if (counter.landedOnName()) document.documentElement.classList.add("star-standin");
+    settleStar(counter.landedOnName());
     lift(el);
     markReady();
   });
