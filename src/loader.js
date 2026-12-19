@@ -140,15 +140,16 @@ function runCounter(el) {
     if (!star) return;
     const c = count.getBoundingClientRect();
     const fs = parseFloat(getComputedStyle(count).fontSize);
-    const size0 = fs * 0.5;
-    const edge = c.left; // the page's side spacing
-    const from = { x: innerWidth - edge - size0 / 2, y: c.bottom - size0 / 2, size: size0 };
     // look for the name's asterisk now and then: the name re-sizes itself as its font loads
     if (n++ % 12 === 0 || p >= 1) target = nameStar();
-    const to = target || { x: from.x, y: edge + size0 / 2, size: size0 };
+    // one size the whole way: the size of the asterisk it lands on
+    const size = target ? target.size : fs * 0.5;
+    const edge = c.left; // the page's side spacing
+    const from = { x: innerWidth - edge - size / 2, y: c.bottom - size / 2 };
+    const to = target || { x: from.x, y: edge + size / 2 };
     const x = lerp(from.x, to.x, p);
     const y = lerp(from.y, to.y, p);
-    const k = lerp(from.size, to.size, p) / 100;
+    const k = size / 100;
     const turn = reduced ? 0 : p * 720;
     star.style.transform = `translate3d(${(x - 50).toFixed(2)}px, ${(y - 50).toFixed(2)}px, 0) scale(${k.toFixed(4)}) rotate(${turn.toFixed(2)}deg)`;
   };
